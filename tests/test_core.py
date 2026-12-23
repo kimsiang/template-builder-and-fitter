@@ -69,6 +69,27 @@ class SolverTests(unittest.TestCase):
         self.assertAlmostEqual(result.scales[0], -2)
         self.assertAlmostEqual(result.chi2, 0)
 
+    def test_large_clock_offsets(self):
+        fitter = TemplateFitter()
+        adc = [10 + 700 * fitter.evaluate(i - 26.2714) for i in range(80)]
+        reference = fitter.fit(adc, 26)
+        self.assertTrue(reference.converged)
+        for origin in (2**42, -2**42):
+            shifted = fitter.fit(adc, origin + 26,
+                                 sample_times=[origin + i for i in range(len(adc))])
+            self.assertTrue(shifted.converged, shifted.status)
+            self.assertEqual(shifted.iterations, reference.iterations)
+            self.assertEqual(shifted.times[0], origin + reference.times[0])
+            self.assertAlmostEqual(shifted.scales[0], reference.scales[0], places=9)
+            self.assertAlmostEqual(shifted.chi2, reference.chi2, places=12)
+
+    def test_outlier_does_not_cancel_model(self):
+        result = self.fitter.fit([1e18, 11, 13, 11, 5], 2, sigma=[1e18, 1, 1, 1, 1])
+        self.assertTrue(result.converged)
+        self.assertAlmostEqual(result.pedestal, 5)
+        self.assertAlmostEqual(result.model[0], 5)
+        self.assertAlmostEqual(result.residuals[0], 1)
+
     def test_fixed_time(self):
         probe = self.fitter.fit(self.adc, 2, max_iterations=0)
         self.assertFalse(probe.converged)

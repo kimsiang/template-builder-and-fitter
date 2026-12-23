@@ -217,6 +217,8 @@ class TemplateFitter:
 
         Keep original sample times when omitting clipped data. A zero update
         limit returns a fixed-time probe with status 'iteration_limit'.
+        Large sample offsets are removed for the numerical solve. The
+        precision of returned absolute times is limited by float spacing.
         """
         data = _samples(trace)
         times = _scalar_or_list(guesses, "guesses")
@@ -229,6 +231,14 @@ class TemplateFitter:
         x = list(range(n)) if sample_times is None else _samples(sample_times, "sample times")
         if len(x) != n or any(b <= a for a, b in zip(x, x[1:])):
             raise ValueError("provide one strictly increasing time per sample")
+        # A large timestamp can swallow a sub-sample Newton update. Translate
+        # toward zero using the nearer endpoint, preserving small differences.
+        origin = x[0] if x[0] > 0 else min(0, x[-1])
+        if origin:
+            x = [coord - origin for coord in x]
+            times = [t - origin for t in times]
+            if not all(map(isfinite, times)):
+                raise ValueError("relative time guesses overflow")
         limit = self.max_iterations if max_iterations is None else _iterations(max_iterations)
         errors = _sigmas(sigma, n)
         w = [1.0 / s for s in errors]
@@ -286,9 +296,12 @@ class TemplateFitter:
                 return FitResult("nonfinite_fit", ndof=ndof, iterations=iteration)
 
         chi2 = dot(residual, residual) / ndof
-        model = tuple(v - r * s for v, r, s in zip(data, residual, errors))
-        if not isfinite(chi2) or not all(map(isfinite, model)):
+        # Recover the prediction directly. Subtracting an unweighted residual
+        # from a very large, low-weight outlier can erase the model entirely.
+        model = tuple(dot(column, coeff) / weight for column, weight in zip(zip(*design), w))
+        absolute_times = tuple(t + origin for t in times)
+        if not isfinite(chi2) or not all(map(isfinite, model)) or not all(map(isfinite, absolute_times)):
             return FitResult("nonfinite_fit", ndof=ndof, iterations=iteration)
-        return FitResult(status=status, times=tuple(times), scales=tuple(coeff[:-1]),
+        return FitResult(status=status, times=absolute_times, scales=tuple(coeff[:-1]),
                          pedestal=coeff[-1], chi2=chi2, ndof=ndof, iterations=iteration,
                          residuals=residual, model=model, covariance=cov)
