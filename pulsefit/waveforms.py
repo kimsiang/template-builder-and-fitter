@@ -8,17 +8,34 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TextIO
 
-from .core import FitResult, TemplateFitter
+from .core import FitResult, TemplateFitter, _samples, _sigmas
 from .finder import FinderOptions
 
 
 @dataclass(frozen=True, slots=True)
 class Waveform:
-    """One sampled waveform in ADC counts, with uncertainties in the same units."""
+    """ADC values and uncertainties at strictly increasing sample coordinates.
+
+    Inputs are copied to immutable tuples. A common scalar sigma is expanded
+    to one uncertainty per ADC sample. Times and fit seeds are in sample units.
+    """
 
     time: tuple[float, ...]
     value: tuple[float, ...]
     sigma: tuple[float, ...]
+
+    def __post_init__(self):
+        # Normalize arrays, generators and lists here so a caller cannot mutate
+        # the trace between fitting and plotting, or exhaust it on the first fit.
+        time = tuple(_samples(self.time, "sample times"))
+        value = tuple(_samples(self.value))
+        if not time or len(time) != len(value):
+            raise ValueError("provide one time per ADC value")
+        if any(b <= a for a, b in zip(time, time[1:])):
+            raise ValueError("sample times must increase strictly")
+        object.__setattr__(self, "time", time)
+        object.__setattr__(self, "value", value)
+        object.__setattr__(self, "sigma", tuple(_sigmas(self.sigma, len(value))))
 
     def fit(self, fitter: TemplateFitter, guesses=None, *, options: FinderOptions | None = None) -> FitResult:
         """Use supplied coordinates for seeded fits and restore the offset after search."""
@@ -26,10 +43,8 @@ class Waveform:
             if options is not None:
                 raise ValueError("search options cannot be combined with initial guesses")
             return fitter.fit(self.value, guesses, sigma=self.sigma, sample_times=self.time)
-        if not self.time or len(self.time) != len(self.value):
-            raise ValueError("provide one time per ADC value")
         origin = self.time[0]
-        if any(not math.isfinite(t) or abs((t - origin) - i) > 1e-8 for i, t in enumerate(self.time)):
+        if any(abs((t - origin) - i) > 1e-8 for i, t in enumerate(self.time)):
             raise ValueError("automatic search needs unit sample spacing, use --times for gaps")
         result = fitter.find(self.value, sigma=self.sigma, options=options)
         return replace(result, times=tuple(origin + t for t in result.times)) if origin else result
@@ -72,7 +87,11 @@ def _read_waveform(stream, noise):
 
 
 def read_waveform(source: str | Path | TextIO, *, noise: float | None = None) -> Waveform:
-    """Read a path or open text stream. A missing sigma column defaults to 1 ADC."""
+    """Read value, time/value or time/value/sigma columns from CSV.
+
+    Coordinates are sample numbers, including any offset or gaps. If time is
+    omitted, the first row is sample zero. Missing sigma defaults to 1 ADC.
+    """
     if hasattr(source, "read"):
         return _read_waveform(source, noise)
     with Path(source).open(encoding="utf-8-sig", newline="") as stream:

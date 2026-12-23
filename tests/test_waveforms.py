@@ -60,6 +60,37 @@ class WaveformTests(unittest.TestCase):
         for fitted, expected in zip(seeded.times, absolute.times, strict=True):
             self.assertAlmostEqual(fitted, expected, delta=0.0001)
 
+    def test_freezes_array_inputs_and_expands_scalar_noise(self):
+        original = demo_trace()
+        mutable = list(original.value)
+        wave = Waveform(iter(original.time), mutable, 1.65)
+        mutable[28] = -9000
+        self.assertEqual(wave, original)
+        self.assertEqual(wave.fit(self.fitter), original.fit(self.fitter))
+        self.assertEqual(wave.fit(self.fitter, [28, 34]), original.fit(self.fitter, [28, 34]))
+        for invalid in (dict(time=(0, 1)), dict(sigma=(1, 2)), dict(sigma=0),
+                        dict(value=[float("nan")] * len(wave.value)),
+                        dict(time=list(reversed(wave.time)))):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                replace(wave, **invalid)
+
+    def test_large_absolute_sample_counter(self):
+        wave = demo_trace()
+        # At this origin a float's resolution exceeds the default 1e-4
+        # convergence threshold. Time updates still need fractional precision.
+        origin = 2**42
+        shifted = replace(wave, time=tuple(origin + t for t in wave.time))
+        for seeds in (None, (28, 34)):
+            with self.subTest(seeds=seeds):
+                base = wave.fit(self.fitter, seeds)
+                absolute = shifted.fit(self.fitter, None if seeds is None else
+                                       tuple(origin + t for t in seeds))
+                self.assertTrue(absolute.converged, absolute.status)
+                self.assertEqual(absolute.times, tuple(origin + t for t in base.times))
+                self.assertEqual(absolute.iterations, base.iterations)
+                self.assertEqual(absolute.scales, base.scales)
+                self.assertEqual(absolute.residuals, base.residuals)
+
     def test_gapped_fit_keeps_coordinates(self):
         waveform = read_waveform(TRACES / "gapped.csv")
         with self.assertRaises(ValueError):
