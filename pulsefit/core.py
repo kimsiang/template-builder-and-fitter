@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Set
 from dataclasses import dataclass, field
 from functools import lru_cache
 from math import isfinite, sqrt
@@ -67,10 +68,17 @@ class FitResult:
 
 
 def _samples(values, name="trace"):
-    if isinstance(values, (str, bytes)):
+    if isinstance(values, (str, bytes, Mapping, Set)) or getattr(values, "ndim", 1) != 1:
         raise ValueError(f"{name} must be a sequence of real numbers")
     try:
-        result = [float(v) for v in values]
+        result = []
+        for v in values:
+            # Some array libraries silently discard imaginary components or
+            # squeeze length-one dimensions when a sample is cast to float.
+            if type(v) is not float and type(v) is not int:
+                if getattr(v, "ndim", 0) or getattr(getattr(v, "dtype", None), "kind", None) == "c":
+                    raise ValueError
+            result.append(float(v))
     except (ValueError, TypeError, OverflowError) as exc:
         raise ValueError(f"{name} must be a sequence of real numbers") from exc
     if not all(map(isfinite, result)):
@@ -83,7 +91,7 @@ def _scalar_or_list(value, name):
         iterator = iter(value)
     except TypeError:
         return _samples([value], name)[0]
-    if isinstance(value, (str, bytes)):
+    if isinstance(value, (str, bytes, Mapping, Set)):
         raise ValueError(f"{name} must be numeric")
     return _samples(iterator, name)
 

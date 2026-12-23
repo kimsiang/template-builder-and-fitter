@@ -39,6 +39,7 @@ class FinderOptions:
         if (not isinstance(self.max_pulses, Integral) or isinstance(self.max_pulses, bool)
                 or self.max_pulses < 1):
             raise ValueError("max_pulses must be a positive integer")
+        object.__setattr__(self, "max_pulses", int(self.max_pulses))
         for name in ("peak_cutoff", "wiggle_room", "residual_cutoff", "ratio_cutoff",
                      "scale_cutoff", "dead_time"):
             value = getattr(self, name)
@@ -50,6 +51,9 @@ class FinderOptions:
                 finite = False
             if not finite:
                 raise ValueError(f"{name} must be a finite number")
+            # Cast fixed-width detector values before applying polarity.
+            if type(value) not in (int, float):
+                object.__setattr__(self, name, float(value))
         if self.wiggle_room <= 0:
             raise ValueError("wiggle_room must be positive")
         if min(self.residual_cutoff, self.scale_cutoff, self.dead_time) < 0:
@@ -68,7 +72,7 @@ def _accept_pileup(result: FitResult, seeds: tuple[float, ...], n: int,
         if sign * scale <= cfg.scale_cutoff:
             return False
         # The raw extremum can be a weaker pulse superposed on a tail.
-        # Compare only additional pulses to this primary, not it to itself.
+        # Compare only additional pulses to this primary.
         if i and scale / result.scales[0] <= cfg.ratio_cutoff:
             return False
         if any(abs(time - other) < cfg.dead_time for other in result.times[:i]):

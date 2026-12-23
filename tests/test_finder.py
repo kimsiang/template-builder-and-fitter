@@ -2,6 +2,7 @@
 
 import unittest
 from dataclasses import FrozenInstanceError
+from importlib.util import find_spec
 from math import inf, nan
 
 from pulsefit import FinderOptions, TemplateFitter, find_pulses
@@ -139,7 +140,26 @@ class FinderTests(unittest.TestCase):
         with self.assertRaises(FrozenInstanceError):
             options.max_pulses = 2
 
+    @unittest.skipUnless(find_spec("numpy"), "optional NumPy arrays")
+    def test_numpy_waveforms_and_unsigned_cut(self):
+        import numpy as np
+        adc = np.rint(1200 - (np.asarray(self.single) + 1800)).astype(np.uint16)
+        cfg = FinderOptions(negative_polarity=True, peak_cutoff=np.uint16(1000))
+        result = self.fitter.find(adc, options=cfg)
+        self.assertTrue(result.converged)
+        self.assertAlmostEqual(result.times[0], 32.35, delta=0.01)
+        for invalid in (adc[:, None], adc.astype(complex) + 1j):
+            with self.assertRaises(ValueError):
+                self.fitter.find(invalid)
+        with self.assertRaises(ValueError):
+            self.fitter.fit(adc, np.asarray([[32]]))
+        with self.assertRaises(ValueError):
+            self.fitter.fit(adc, 32, sigma=np.full(adc.size, 1 + 1j))
+
     def test_invalid_data(self):
+        for unordered in ({1, 2, 3, 4}, {1: 2, 2: 3, 3: 4, 4: 5}):
+            with self.assertRaises(ValueError):
+                self.fitter.find(unordered)
         with self.assertRaises(ValueError):
             self.fitter.find([], sigma=-1)
         for sigma in (0, [1], [nan] + [1] * (len(self.single) - 1)):
