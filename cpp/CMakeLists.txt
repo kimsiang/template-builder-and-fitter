@@ -46,6 +46,20 @@ endif()
 if(standalone)
     add_executable(fit_benchmark EXCLUDE_FROM_ALL benchmarks/fit.cpp)
     target_link_libraries(fit_benchmark PRIVATE PulseFit)
+
+    if(PULSEFIT_USE_EIGEN)
+        add_executable(pulsefit_replay EXCLUDE_FROM_ALL benchmarks/replay.cpp)
+        target_link_libraries(pulsefit_replay PRIVATE PulseFit)
+        if(TARGET Eigen3::Eigen AND NOT EIGEN3_INCLUDE_DIR)
+            target_link_libraries(pulsefit_replay PRIVATE Eigen3::Eigen)
+        else()
+            target_include_directories(pulsefit_replay SYSTEM PRIVATE "${EIGEN3_INCLUDE_DIR}")
+        endif()
+        target_compile_definitions(pulsefit_replay PRIVATE
+            PULSEFIT_VERSION="${PROJECT_VERSION}"
+            PULSEFIT_COMPILER="${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}"
+            PULSEFIT_CONFIGURATION="$<CONFIG>")
+    endif()
 endif()
 
 if(PULSEFIT_BUILD_CLI)
