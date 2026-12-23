@@ -62,6 +62,12 @@ class TemplateTests(unittest.TestCase):
         ):
             self.assertAlmostEqual(t.values[i], expected, delta=1e-14)
 
+    def test_compact_json_comment(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cpp.csv"
+            path.write_text('# {"accepted":2,"counts":[1,1]}\ntime,value\n0,0\n1,1\n')
+            self.assertEqual(load_template(path), Template((0, 1), 0, 1))
+
     def test_uniform_csv(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "sampled.csv"

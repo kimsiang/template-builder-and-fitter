@@ -37,7 +37,10 @@ class Template:
 def _read_csv(stream: TextIO) -> list[tuple[float, ...]]:
     rows = []
     width = None
-    for line, fields in enumerate(csv.reader(stream, strict=True), 1):
+    # Ignore metadata before CSV parsing. Compact JSON may contain commas
+    # followed by quoted keys that are not themselves valid CSV fields.
+    records = ("\n" if text.lstrip().startswith("#") else text for text in stream)
+    for line, fields in enumerate(csv.reader(records, strict=True), 1):
         if not fields or (len(fields) == 1 and not fields[0].strip()):
             continue
         if fields[0].lstrip().startswith("#"):
