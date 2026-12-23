@@ -1,4 +1,4 @@
-# Regression data for the Python fitter
+# Shared regression data for Python and C++
 
 These four **synthetic** waveforms use the supplied calibration. The tests
 compare seeded fits against the original 2016 fitter by Aaron Fienberg.
@@ -7,7 +7,9 @@ covariance matrix and all normalized residuals. They also reconstruct the
 expected model from the original residuals. Automatic pulse selection and
 framework event handling are outside this comparison.
 
-Run both checks from the package root using Python 3.10 or later.
+The [C++ reference checks](../../cpp/README.md) run the [unmodified solver](../../cpp/original/template_fitter/src/)
+with the [supplied ROOT calibration](../../examples/fitTemplate.root) on these same inputs.
+Run the Python checks from the repository root using Python 3.10 or later.
 
 ```sh
 python3 examples/generate_traces.py --check
