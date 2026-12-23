@@ -1,0 +1,154 @@
+/* Embedded by render_notebook.py. All measurements for paper are in print units. */
+:root {
+  --indigo: #1e3a8a;
+  --teal: #0f766e;
+  --ink: #0f172a;
+  --slate: #475569;
+  --line: #cbd5e1;
+  --mono: "DejaVu Sans Mono", "Liberation Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #f1f5f9;
+  color: var(--ink);
+  font: 1rem/1.55 Inter, "Source Sans 3", system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+a, summary { color: var(--indigo); text-decoration: underline; text-underline-offset: .16em; }
+summary { font-weight: 700; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+nav, .sheet { max-width: 55rem; margin: 1.2rem auto; }
+nav { padding: 0 1.25rem; }
+nav ol { padding-left: 2rem; columns: 2; column-gap: 2rem; }
+nav li { break-inside: avoid; padding: .3rem .2rem; }
+.sheet {
+  background: white;
+  border-radius: .6rem;
+  padding: clamp(1.2rem, 5vw, 3rem);
+  box-shadow: 0 4px 24px #0f172a0d;
+  position: relative;
+}
+header, footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1em;
+  font-size: .84rem;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+header {
+  border-bottom: 1.5pt solid var(--indigo);
+  padding-bottom: .5rem;
+  margin-bottom: 1.2rem;
+  color: var(--teal);
+  font-weight: 700;
+  text-align: right;
+}
+header b { white-space: nowrap; color: var(--indigo); letter-spacing: .06em; }
+footer {
+  border-top: .75pt solid var(--line);
+  padding-top: .6rem;
+  margin-top: 2rem;
+  color: var(--slate);
+}
+footer strong { color: var(--ink); white-space: nowrap; }
+.content, .prose { display: flow-root; }
+.content > * + *, .cell > * + * { margin-top: 1rem; }
+.prose > :first-child, .prose > :first-child > :first-child { margin-top: 0; }
+.prose > :last-child, li > :last-child { margin-bottom: 0; }
+h1, h2, h3, h4 { text-wrap: balance; line-height: 1.18; color: var(--indigo); margin: 1em 0 .4em; }
+h1 { font-size: 2rem; letter-spacing: -.035em; }
+h2 { font-size: 1.55rem; letter-spacing: -.025em; }
+h3, h4 { font-size: 1.14rem; color: var(--teal); }
+p, ul, ol, blockquote { margin: .65em 0; }
+ul, ol { padding-left: 1.55em; }
+li::marker { font-weight: 700; color: var(--teal); }
+li + li { margin-top: .25em; }
+blockquote { border-left: 2pt solid var(--teal); padding: .08em 0 .08em .85em; }
+blockquote > :first-child { margin-top: 0; }
+blockquote > :last-child { margin-bottom: 0; }
+hr { border: 0; border-top: 1px solid var(--line); }
+table { width: 100%; border-collapse: collapse; font-size: .93em; font-variant-numeric: tabular-nums; }
+th, td { padding: .36em .65em; text-align: left; vertical-align: top; }
+th { color: white; background: var(--indigo); }
+tr:nth-child(even) td { background: #f1f5f9; }
+.scroll { overflow-x: auto; }
+math { font-family: "Latin Modern Math", "STIX Two Math", math; }
+math[display="block"] { font-size: 1.1em; margin: .4em auto; }
+figure { margin: 0; }
+figure img { display: block; width: var(--width); max-width: 100%; height: auto; margin: auto; }
+code, pre { font-family: var(--mono); font-variant-ligatures: none; }
+:not(pre) > code { font-size: .9em; color: var(--indigo); background: #eff4fc; padding: 0 .12em; }
+th code { background: transparent; color: inherit; }
+pre {
+  margin: 0;
+  padding: .8rem 1rem;
+  font-size: .88rem;
+  line-height: 1.48;
+  border-left: 2.25pt solid var(--indigo);
+  border-radius: 0 .35rem .35rem 0;
+  background: #f1f5fb;
+  color: var(--ink);
+  white-space: pre;
+  overflow-x: auto;
+  tab-size: 4;
+  overflow-wrap: normal;
+}
+pre.result { background: #effaf8; border-color: var(--teal); }
+pre code { font-size: 1em; }
+pre :is(.c, .c1, .cm, .cp, .ch, .cs) { color: var(--slate); }
+pre :is(.k, .kc, .kd, .kn, .kp, .kr, .kt, .ow) { color: var(--indigo); font-weight: 700; }
+pre :is(.nb, .nc, .nf, .nd, .nn, .fm, .bp) { color: var(--indigo); }
+pre :is(.s, .s1, .s2, .sa, .sb, .sd, .se, .si, .sr, .ss, .sh, .sc, .sx,
+        .m, .mf, .mh, .mi, .mo, .mb) { color: #095e58; }
+.cell details summary { font-size: .94em; }
+.cell details[open] summary { margin-bottom: .65em; }
+.paper { display: none; }
+@media screen and (max-width: 45rem) {
+  .sheet { padding: 1.15rem; margin: .7rem 0; border-radius: 0; }
+  nav ol { columns: 1; }
+  header, footer { font-size: .8rem; }
+  h1 { font-size: 1.68rem; }
+  h2 { font-size: 1.4rem; }
+  table:has(tr > :nth-child(4)) { min-width: 32rem; }
+  th, td { padding-inline: .4em; }
+  figure img { width: 100%; }
+  pre { padding: .65rem; font-size: .83rem; }
+}
+@page { size: A4 portrait; margin: 0; }
+@media print {
+  html { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  body { font-size: 10.5pt; line-height: 1.45; background: white; }
+  nav, details, .screen { display: none; }
+  .paper { display: block; }
+  .sheet {
+    width: 210mm;
+    max-width: none;
+    height: 296.6mm;
+    padding: 18mm;
+    margin: 0;
+    box-shadow: none;
+    border-radius: 0;
+    break-after: page;
+  }
+  .sheet:last-child { break-after: auto; }
+  header, footer { font-size: 9.2pt; }
+  header { padding-bottom: 1.8mm; margin-bottom: 4mm; }
+  footer { position: absolute; left: 18mm; right: 18mm; bottom: 18mm; padding-top: 1.65mm; margin: 0; }
+  .content > * + * { margin-top: 7pt; }
+  .cell > * + * { margin-top: 5pt; }
+  p, ul, ol, blockquote { margin: 5pt 0; }
+  h1 { font-size: 21pt; }
+  h2 { font-size: 18pt; }
+  h3, h4 { font-size: 13pt; }
+  h1, h2, h3, h4 { margin: 8pt 0 5pt; }
+  .scroll, pre { overflow: visible; }
+  .caption { font-size: 9.4pt; font-weight: 700; color: var(--teal); }
+  pre { font-size: 9.1pt; line-height: 1.32; padding: 6pt 8pt; }
+  pre.result { padding-block: 5pt; }
+  math :is(msub, msup, msubsup, munder, mover, munderover) > :not(:first-child) { font-size: 9.1pt; }
+  table { font-size: 10pt; }
+  th, td { padding: .3em .55em; }
+}
