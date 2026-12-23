@@ -15,6 +15,21 @@ ROOT_FILE = Path(__file__).resolve().parents[1] / "examples" / "fitTemplate.root
 
 
 class TemplateTests(unittest.TestCase):
+    def test_unordered_values_rejected(self):
+        for values in ({1, 2}, {1: 2, 2: 3}):
+            with self.subTest(values=values), self.assertRaises(ValueError):
+                Template(values, -1, 1)
+
+    @unittest.skipUnless(find_spec("numpy"), "optional NumPy arrays")
+    def test_only_real_1d_arrays(self):
+        import numpy as np
+        self.assertEqual(Template(np.array([0, 1, 0]), -1, 1).values, (0., 1., 0.))
+        for values in (np.array([[0], [1]]), np.array([0, 1+1j])):
+            with self.subTest(values=values), self.assertRaises(ValueError):
+                Template(values, -1, 1)
+        with self.assertRaises(ValueError):
+            Template([0, 1, 0], np.complex128(1+1j), 2)
+
     def test_immutable_numeric_copy(self):
         input_values = [0, 9, -3]
         shape = Template(input_values, -1, 1)

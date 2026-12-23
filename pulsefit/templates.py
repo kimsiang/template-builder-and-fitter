@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TextIO
 
 from ._data import _open_default
+from ._validation import _samples
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,14 +21,9 @@ class Template:
     t_max: float
 
     def __post_init__(self) -> None:
-        if isinstance(self.values, (str, bytes)):
-            raise ValueError("expected a sequence of numeric samples")
-        try:
-            values = tuple(map(float, self.values))
-            lo, hi = float(self.t_min), float(self.t_max)
-        except (TypeError, ValueError, OverflowError) as exc:
-            raise ValueError("template samples and bounds must be numeric") from exc
-        if len(values) < 2 or not all(map(math.isfinite, values)):
+        values = tuple(_samples(self.values, "template samples"))
+        lo, hi = _samples([self.t_min, self.t_max], "template limits")
+        if len(values) < 2:
             raise ValueError("a template needs at least two finite samples")
         if not lo < hi or not math.isfinite(hi - lo):
             raise ValueError("template limits must be finite and strictly increasing")
