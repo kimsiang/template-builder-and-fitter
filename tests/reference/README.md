@@ -2,13 +2,15 @@
 
 These four **synthetic** waveforms use the supplied calibration. The tests
 compare seeded fits against the original 2016 fitter by Aaron Fienberg.
-They cover pulse parameters, the common pedestal, reduced χ², the full
-covariance matrix and all normalized residuals. They also reconstruct the
-expected model from the original residuals. Automatic pulse selection and
-framework event handling are outside this comparison.
+Both implementations check the pulse parameters, the common pedestal,
+reduced χ², the full covariance matrix and all normalized residuals.
+Python also reconstructs the expected model from the original residuals.
+Automatic pulse selection is outside this comparison.
 
-The [C++ reference checks](../../cpp/README.md) run the [unmodified solver](../../cpp/original/template_fitter/src/)
-with the [supplied ROOT calibration](../../examples/fitTemplate.root) on these same inputs.
+The [C++ tests](../../cpp/README.md#validation) and the Python tests use the
+[same portable calibration](../../pulsefit/data/masterSpline.csv) and the
+reference numbers recorded before the standalone rewrite. Neither test
+suite needs the original software or a ROOT installation.
 Run the Python checks from the repository root using Python 3.10 or later.
 
 ```sh
@@ -44,7 +46,7 @@ through 1.1, 1.5, 2.2 and 1.7, then drops samples 12, 31–33, 57–58 and 92.
 ## Provenance of expected values
 
 The saved results came from the unmodified `TemplateFitter.cxx` and
-`TemplateFitter.hh` in the uploaded archive. The reference run loaded
+`TemplateFitter.hh` in the [archived source](https://github.com/kimsiang/template-builder-and-fitter/tree/cd1b66844948f9758613be055f809f8f9785a18e/cpp/original/template_fitter/src). The reference run loaded
 `masterSpline` from `fitTemplate.root` with ROOT 6.42.02 and passed the
 spline to the original fitter. It sampled 50,000 uniformly spaced points
 from −20.5 through 79.4, matching `TemplateFit_module.cc`. The time-step
@@ -53,7 +55,7 @@ GCC 14.2 and Eigen 3.4.0.
 
 All four reference fits converged. An independent evaluation of the stored
 cubic coefficients supplied to the original fitter's array interface gave
-byte-identical reference files. The Python tests allow absolute or relative
+byte-identical reference files. Both implementations allow absolute or relative
 differences up to 10⁻¹⁰ for floating-point arithmetic.
 
 On CPython 3.12.16 the largest absolute differences across the four cases

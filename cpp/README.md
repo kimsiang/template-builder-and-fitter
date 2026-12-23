@@ -1,46 +1,79 @@
-# Original C++ builder and fitter
+# PulseFit for C++17
 
-[original/](original/) preserves all 12 files from the supplied 2016 archive, including its five CMake files. The [CMake project here](CMakeLists.txt) compiles the numerical fitter and the ROOT builder directly from those sources. The [tests](tests/) and build instructions live outside the snapshot.
+The [template builder](include/pulsefit/TemplateBuilder.hpp), [seeded fitter](include/pulsefit/TemplateFitter.hpp) and [automatic search](include/pulsefit/PulseFinder.hpp) accept standard C++ vectors. The two command-line programs read waveform CSV files. They use only the C++ standard library.
 
-| Original component | Purpose |
-|---|---|
-| [TemplateFitter](original/template_fitter/src/) | Fits one or more seeded pulses using Eigen and a sampled template. |
-| [template_builder.cxx](original/template_builder/template_builder.cxx) | Builds a template from positive pulses in a detector-specific ROOT tree. |
-| [TemplateFitApplier](original/templateFitApplier/) | Selects hits and searches residuals for additional pulses using experiment data products. |
-| [TemplateFit_module.cc](original/TemplateFit_module.cc) | Reads framework events, selects the channel calibration and invokes the fitter. |
-| [GaussianFit_module.cc](original/GaussianFit_module.cc) | Provides the separate Gaussian fitting module. |
+## Build
 
-## Run the original fitter
-
-From the **repository root**, use CMake 3.16+, a compiler supporting C++17 and the standard required by your ROOT build, ROOT 6 with its CMake package, and Eigen3 headers. The following commands build the original solver and run four tests without Python or the experiment framework.
+Use CMake 3.16+ and a C++17 compiler with filesystem support. Run these commands from the repository root in a fresh build directory.
 
 ```sh
-cmake -S cpp -B build/cpp -DCMAKE_BUILD_TYPE=Release
-cmake --build build/cpp --parallel
-(cd build/cpp && ctest --output-on-failure)
+cmake -S cpp -B build/standalone -DCMAKE_BUILD_TYPE=Release
+cmake --build build/standalone --parallel
+(cd build/standalone && ctest --output-on-failure)
+./build/standalone/pulsefit-cpp --template pulsefit/data/masterSpline.csv examples/traces/overlap.csv
 ```
 
-If needed, pass `-DROOT_DIR=/path/to/directory/containing/ROOTConfig.cmake` and `-DEIGEN3_INCLUDE_DIR=/path/to/eigen3` when configuring. The Eigen directory must contain `Eigen/Dense`. With multi-configuration generators, build with `--config Release` and run `ctest -C Release`.
+With a multi-configuration generator, build with `--config Release`, use `ctest -C Release` and look for the executables under `Release/`. The `-cpp` suffix keeps these commands distinct from the installed Python commands.
 
-The [test driver](tests/check_fit.cpp) reads `masterSpline` from [fitTemplate.root](../examples/fitTemplate.root) and samples 50,000 points just as the original module does. It reads the same [traces](../examples/traces/) and [seeds and reference values](../tests/reference/README.md) as the Python tests. The cases cover positive and negative pulses, an overlapping pair and a trace with missing samples and varying noise.
+The [portable calibration](../pulsefit/data/masterSpline.csv) contains cubic coefficients, with one row per knot. Its location lets the Python wheel include the same file. C++ reads the CSV directly. If you copy only `cpp/`, the library, commands and self-contained tests still build. Supply your own template and traces or copy the shared example data separately.
 
-For each case, the checks cover convergence, pulse times and scales, the pedestal, reduced χ², the full covariance matrix and every weighted residual. The fits use supplied starting times. Automatic hit selection and pileup efficiency are separate questions covered by the [Python notebook](../PulseFit-Tutorial.ipynb).
+## Build a template and fit a trace
 
-## Exercise the original builder
+Use one waveform per file. The column layouts are `value`, `time,value` and `time,value,sigma`. Headers are optional. Times are sample coordinates. Sigma is a positive standard deviation in ADC counts. Both the builder and the automatic search require consecutive samples.
+
+The following example uses negative pulses. Put isolated traces from one channel in `calibration/` and an independent trace in `raw/overlap.csv`. The [notebook](../PulseFit-Tutorial.ipynb) generates this layout. To generate a demonstration set with the Python standard library, run `python3 -m examples.calibration_data demo`, then use `demo/calibration/` and `demo/raw/overlap.csv` as the two input paths.
 
 ```sh
-cmake --build build/cpp --target original_builder
-python3 cpp/tests/check_builder.py build/cpp/original_builder
+./build/standalone/templateBuilder-cpp calibration/ --negative --clip-min -1000 -o shape.csv
+./build/standalone/pulsefit-cpp raw/overlap.csv --template shape.csv --negative \
+    --peak-cutoff -100 --residual-cutoff 20 --max-pulses 4 --diagnostics
 ```
 
-The second command is an optional test requiring PyROOT and NumPy. It creates 6,000 synthetic traces in a temporary directory and checks that the builder writes a finite 100-knot `masterSpline` with an aligned peak.
+The builder writes a positive, peak-aligned template with unit area in sample coordinates. Its JSON summary records the accepted traces, rejection counts, alignment phases and noise estimate. Use `--timing cdf` for arrivals distributed uniformly across a sample clock, or `--timing parabolic` for synchronized pulses. Inspect the phase counts before using a calibration. The builder ignores generated templates during directory scans and protects input waveforms from overwrite.
 
-The original program expects a `std::vector<short>` branch called `xtal31Trace` in the tree `testPulseAnalyzer/pulseAnalyzer/calo0`. It assumes positive pulses with room for baseline and tail samples. It reads neighboring samples before checking waveform boundaries. Validate the input layout and reject edge peaks before running it. Use a fresh working directory because the program recreates `templateFile.root`.
+The finder fits a common pedestal, signed scales and times. Set `--peak-cutoff` in **absolute ADC counts** for the chosen polarity and baseline. The example thresholds are specific to the demonstration traces. A negative pulse has a negative fitted scale. Inspect `converged` and `status` before reading results. With `--diagnostics`, JSON includes model samples, weighted residuals and the covariance ordered by times, scales and pedestal.
 
-The supplied [fitTemplate.root](../examples/fitTemplate.root) contains calibration objects, including a 1,000-knot `masterSpline`. It has no input waveform tree. The builder test exercises the archived settings and does not reproduce that calibration.
+To fit a known multiplicity, pass `--times 28,34` in the input time coordinates. This bypasses the automatic search and permits missing samples. For instance, the [gapped waveform](../examples/traces/gapped.csv) uses `--times 32`. Use `--help` on either program for all options.
 
-## Framework integration and file integrity
+## Use the library
 
-The [original CMake entry point](original/CMakeLists.txt) uses `art_make` and leaves the builder disabled. The full modules require the experiment's art, artg4, FHiCL and gm2 software and data products. The simulation path in `TemplateFit_module.cc` expects `runTimeFiles/fitTemplate.root` under the framework's gm2calo base directory. Data processing selects separate laser or beam templates per crystal.
+```sh
+cmake --install build/standalone --prefix "$PWD/build/install"
+```
 
-The repository keeps one copy of the ROOT calibration at `examples/fitTemplate.root`. To check the original source and calibration bytes from the repository root, run `sha256sum -c cpp/SHA256SUMS` or `python3 -m unittest tests.test_original`.
+Point a downstream project's `CMAKE_PREFIX_PATH` to the install prefix. Alternatively, use `add_subdirectory(path/to/cpp)` in the parent project. The target is `PulseFit::PulseFit` in both cases.
+
+```cmake
+find_package(PulseFit CONFIG REQUIRED)
+target_link_libraries(my_analysis PRIVATE PulseFit::PulseFit)
+```
+
+See the [in-memory example](examples/fit.cpp). A caller can also pass calibration traces directly to the builder and initialize a fitter without writing intermediate files.
+
+```cpp
+#include <pulsefit/TemplateBuilder.hpp>
+#include <pulsefit/PulseFinder.hpp>
+
+// training holds one std::vector<double> per isolated positive pulse.
+// adc is a separate waveform. Set the threshold for your electronics.
+auto built = pulsefit::buildTemplate(training);
+const auto& shape = built.shape;
+pulsefit::TemplateFitter fitter(shape.values, shape.tMin, shape.tMax);
+pulsefit::FinderOptions cuts;
+cuts.peakCutoff = 250.0;
+auto result = pulsefit::findPulses(fitter, adc, cuts, 1.65);
+```
+
+Create one fitter per worker. The fitter caches the most recent covariance and residuals. Copy diagnostics before reuse. A caller that processes several detector channels chooses the appropriate template for each trace.
+
+## Validation
+
+The default tests run in C++ alone. The [seeded comparison](tests/test_regression.cpp) checks fitted values, the covariance matrix and residuals against [fixed historical results](../tests/reference/README.md) for four waveforms. Those fits use known starting times. The [pileup study](../PulseFit-Tutorial.ipynb) measures automatic search efficiency in Python separately. The optional single-pulse retry in that study is a Python feature.
+
+For additional command-line and template exchange checks, enable Python 3.10+ explicitly. These tests use only its standard library. Each fitter reads the other builder's template and processes the same held-out pair.
+
+```sh
+cmake -S cpp -B build/standalone -DPULSEFIT_PYTHON_TESTS=ON
+cmake --build build/standalone --parallel
+(cd build/standalone && ctest --output-on-failure)
+```
