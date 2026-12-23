@@ -37,7 +37,7 @@ import io
 def _open_default():
     return io.StringIO(_MASTER_CSV)
 ''']
-    for name in ("templates", "_linear", "core", "finder", "waveforms", "builder", "builder_cli", "plotting", "cli", "__init__"):
+    for name in ("templates", "_linear", "core", "finder", "retry", "waveforms", "builder", "builder_cli", "plotting", "cli", "__init__"):
         pieces.append(flatten(PACKAGE / f"{name}.py"))
     csv_data = (PACKAGE / "data/masterSpline.csv").read_text(encoding="ascii")
     pieces.append('# Original 1,000 TSpline3 knots and coefficients (x,y,b,c,d).\n'

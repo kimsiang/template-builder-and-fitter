@@ -70,27 +70,9 @@ def trial(model, offset, gap, ratio, noise, k):
 
 # %% retry
 def retry_single(model, adc, sigma, fit):
-    """Optional second start for downward pulses with this study's cuts."""
-    if not fit.converged or len(fit.times) != 1 or fit.chi2 <= 5:
-        return fit
-    p = adc.index(min(adc))
-    eligible = [i for i in range(len(adc)) if abs(i-p) >= selection.dead_time]
-    q = min(eligible, key=fit.residuals.__getitem__)
-    if -fit.residuals[q] * sigma <= selection.residual_cutoff:
-        return fit
-    seeds = (p, q)
-    alt = model.fit(adc, seeds, sigma=sigma)
-    if not alt.converged or alt.chi2 > 5:
-        return fit
-    t, s = alt.times, alt.scales
-    if abs(t[0]-t[1]) < selection.dead_time:
-        return fit
-    if max(s) >= -selection.scale_cutoff or s[1]/s[0] <= selection.ratio_cutoff:
-        return fit
-    for v, u in zip(t, seeds):
-        if not 0 <= v < len(adc) or abs(v-u) >= 2*selection.wiggle_room:
-            return fit
-    return alt
+    """Apply the package retry with the same cuts used in the injection study."""
+    return pf.retry_single(model, adc, fit, sigma=sigma,
+                           options=selection, chi2_limit=5.0)
 
 # %% holdout
 CHECKS = (("single", 1000), ("5.25", 1000), ("5.50", 1000), ("uniform", 3000))
