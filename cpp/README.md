@@ -12,6 +12,8 @@
 
 The [template builder](include/pulsefit/TemplateBuilder.hpp), [seeded fitter](include/pulsefit/TemplateFitter.hpp) and [automatic search](include/pulsefit/PulseFinder.hpp) accept standard C++ vectors. The two command-line programs read waveform CSV files. The default build uses only the C++ standard library. You can enable Eigen for the waveform calculations.
 
+The [method guide](../docs/method.md) shows how ten phase groups sample one pulse shape, explains the fit parameters and checks a two-pulse solution.
+
 ## Build
 
 Use CMake 3.16+ and a C++17 compiler with filesystem support. Run these commands from the repository root in a fresh build directory.

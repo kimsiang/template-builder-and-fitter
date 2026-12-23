@@ -2,14 +2,16 @@
 
 [Open the notebook](../PulseFit-Tutorial.ipynb) · [Download the PDF](https://raw.githubusercontent.com/kimsiang/template-builder-and-fitter/main/docs/PulseFit-Tutorial.pdf) · [Offline HTML](PulseFit-Tutorial.html)
 
+Start with [how template building and fitting work](method.md) to see ten phase groups combined into a single shape and verify the weighted fit.
+
 The notebook is the software manual. The PDF and HTML contain the same worked examples and results. To view the HTML locally, download the raw file and open it in a browser. Figures and equations work offline.
 
 | Print pages | Topic | Start here |
 |---|---|---|
-| 1–5 | Python setup, calibration, normalization and template inspection | [Python quick start](../pulsefit/README.md) |
-| 6–9 | Independent waveforms, uncertainties, pileup, missing samples and real data | [Notebook](../PulseFit-Tutorial.ipynb) |
-| 10–18 | Separation efficiency, false splits and independent retry checks | [Study inputs and results](../study/README.md) |
-| 19–25 | C++ setup, first fit, building a template, using detector data and linking a project | [Read the C++ chapter on GitHub](cpp/README.md) |
+| 1–7 | Python setup, detector calibration, phase alignment and normalization | [Python quick start](../pulsefit/README.md) |
+| 8–12 | Automatic search, linear least squares, uncertainties, missing samples and real data | [Notebook](../PulseFit-Tutorial.ipynb) |
+| 13–21 | Separation efficiency, false splits and independent retry checks | [Study inputs and results](../study/README.md) |
+| 22–28 | C++ setup, first fit, building a template, using detector data and linking a project | [Read the C++ chapter on GitHub](cpp/README.md) |
 
 ## Run the notebook
 
@@ -24,7 +26,7 @@ The default mode reads the saved simulation trials. Each run writes a new `pulse
 
 ## Update the manual
 
-Edit the Python sections in the notebook. Edit the [C++ chapter](cpp/README.md) here and keep its page breaks as Markdown horizontal rules. The sync script replaces just the generated C++ cells and embeds the corresponding [figure](figures/cpp-pair.png). The notebook test checks that the GitHub and notebook versions agree.
+Edit the Python sections in the notebook. Edit the [C++ chapter](cpp/README.md) here and keep its page breaks as Markdown horizontal rules. The sync script replaces just the generated C++ cells and embeds the corresponding [figure](figures/cpp-pair.png). The method page and phase plot are extracted from the executed notebook. The notebook tests check that both GitHub guides match the notebook.
 
 The following steps are for maintainers. Install Pandoc and the Python extras first. The figure script uses Matplotlib and the C++ programs built in `build/first/`. Skip that line if the C++ example is unchanged.
 
@@ -33,6 +35,7 @@ python3 -m pip install '.[render,plot]'
 python3 -m playwright install chromium
 python3 tools/plot_cpp_demo.py build/first
 python3 tools/sync_cpp_guide.py
+python3 tools/export_method.py
 python3 -m unittest tests.test_notebook
 python3 tools/render_notebook.py
 ```

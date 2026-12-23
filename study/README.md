@@ -1,6 +1,6 @@
 # Pileup separation study
 
-The [notebook](../PulseFit-Tutorial.ipynb) defines the simulated waveforms, the criteria for success and the uncertainty intervals on pages 10–18. The study runs the **Python** finder. The C++ tutorial provides a separate check on a single pair.
+The [notebook](../PulseFit-Tutorial.ipynb) defines the simulated waveforms, the criteria for success and the uncertainty intervals on pages 13–21. The study runs the **Python** finder. The C++ tutorial provides a separate check on a single pair.
 
 | File | What it contains |
 |---|---|

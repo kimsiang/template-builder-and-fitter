@@ -6,6 +6,7 @@ Build a channel template from isolated ADC waveforms, then use it to measure the
 
 | I want to… | Open | What I need |
 |---|---|---|
+| Understand template fitting | [From a SiPM to a fit](docs/method.md) | Worked example with phase averages and weighted least squares |
 | Build and fit my first pulses in C++ | **[First steps with C++](docs/cpp/README.md)** | C++17 compiler and CMake 3.16+ |
 | Fit a waveform in Python | **[Python quick start](pulsefit/README.md)** | Python 3.10+ |
 | Understand the fits and the pileup study | **[Jupyter manual](PulseFit-Tutorial.ipynb)** · [PDF](docs/PulseFit-Tutorial.pdf) · [Offline HTML](docs/PulseFit-Tutorial.html) | Download the PDF or HTML to read offline |

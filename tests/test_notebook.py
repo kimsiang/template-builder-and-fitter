@@ -9,6 +9,7 @@ import unittest
 import pulsefit as pf
 from study import experiment
 from tools.sync_cpp_guide import LABELS, chapter
+from tools.export_method import FIGURE, PAGE, export
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -32,6 +33,11 @@ class NotebookTests(unittest.TestCase):
         guides = list(chapter(self.cells[start - 1]["metadata"]["page"] + 1))
         self.assertEqual(self.cells[start:], guides, "Run python3 tools/sync_cpp_guide.py")
         self.assertEqual(sum("attachments" in c for c in guides), 1)
+
+    def test_method_page_uses_executed_notebook(self):
+        page, png = export(self.cells)
+        self.assertEqual(PAGE.read_text(encoding="utf-8"), page, "Run python3 tools/export_method.py")
+        self.assertEqual(FIGURE.read_bytes(), png, "Run python3 tools/export_method.py")
 
     def test_saved_execution(self):
         self.assertFalse([o for o in self.outputs if o["output_type"] == "error"])

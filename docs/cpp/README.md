@@ -2,6 +2,8 @@
 
 Fit two pulses in a supplied waveform, then build a template from 200 isolated pulses and test it on a separate trace. All commands run in a terminal. You can complete the tutorial with a C++17 compiler and CMake alone.
 
+A **pulse island** is a short record of digitized samples. It can contain several hits. The **template** describes the shape of one isolated pulse measured by the same sensor and readout.
+
 ### 1. Get the files and check your tools
 
 On the repository page, select **Code → Download ZIP** and extract it, or clone the repository with Git. Open a terminal in the extracted folder. You should see `cpp/`, `data/` and `README.md`. Run every example from this folder.
@@ -73,6 +75,8 @@ Check `converged` and `status` first. The model shifts and scales a copy of the 
 - **Pedestal** is the fitted baseline in ADC counts. Two times, two scales and one pedestal leave 128 − 5 = 123 degrees of freedom.
 - **Reduced χ²** measures the sum of squared residuals in noise units divided by `ndof`. A value near one is plausible when the model and noise estimate are appropriate.
 
+For $K$ pulses there are $2K+1$ parameters. At each trial set of times, the fitter solves for the scales and pedestal by weighted least squares. Only the times need nonlinear updates.
+
 ### Inspect a fit in more detail
 
 Add `--diagnostics` to print the fitted `model`, the `weighted_residuals` and the `covariance` matrix. Its parameters are all times first, then all scales, then the pedestal. For two pulses, this is a 5 × 5 matrix.
@@ -108,7 +112,7 @@ The generator refuses to reuse an existing directory. To repeat the exercise, ch
 
 `--negative` tells the builder to align dips. Here `--clip-min -1000` rejects traces with any sample at or below −1000 ADC. Replace that limit with the actual clipping level when you switch to detector data. The output path follows `-o`.
 
-The builder estimates each baseline, aligns the pulses and averages normalized shapes. Open `build/demo/shape.csv` to see the resulting positive template. The same file can be used in C++ or Python.
+The builder subtracts the baseline and divides each pulse by its area. It groups peaks by their position between clock ticks, averages each group, offsets the means by their phase and interpolates them with a cubic spline. Open `build/demo/shape.csv` to see the resulting positive template. The same file can be used in C++ or Python.
 
 ### Check the calibration before using it
 
@@ -159,6 +163,10 @@ Both times shift earlier by about 0.09 sample. Most of the common shift cancels 
 ## 6. Use your own waveforms
 
 Save one waveform per CSV file. For each channel, put clean isolated pulses in one folder and traces for analysis in a separate folder. Keep the same sampling interval, electronics settings and pulse polarity in both sets.
+
+Build separate beam and laser templates for each SiPM. Save the CSV and calibration summary with the channel, source, gain and run range. You can keep this index in a database or a directory. Pass the matching CSV to `--template`.
+
+Check the shape assumption on independent single pulses. Compare the mean pulls in low and high amplitude bins. If the leading edge or tail changes with amplitude, investigate saturation or a mismatched calibration before counting extra pulses.
 
 ### Prepare the input
 

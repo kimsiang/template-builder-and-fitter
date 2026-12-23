@@ -4,6 +4,8 @@ Use Python 3.10 or later. Run the examples from the **repository root**, one lev
 
 [Open the Jupyter manual](../PulseFit-Tutorial.ipynb) · [Read offline](../docs/PulseFit-Tutorial.html) · [Print PDF](../docs/PulseFit-Tutorial.pdf)
 
+The [method guide](../docs/method.md) shows how ten phase groups sample one pulse shape, explains the fit parameters and checks a two-pulse solution.
+
 ## Fit a pair before installing
 
 ```sh
