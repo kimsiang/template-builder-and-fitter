@@ -1,39 +1,60 @@
 cmake_minimum_required(VERSION 3.16)
-project(PulseFitReference LANGUAGES CXX)
+project(PulseFit VERSION 1.1.1 LANGUAGES CXX)
 
-# Build the two parts that can run outside art. Leave the historical CMake
-# files and the experiment-specific modules under original/ unchanged.
-find_package(ROOT CONFIG REQUIRED COMPONENTS Core Hist RIO Tree Graf)
-find_package(Eigen3 3.3 QUIET CONFIG)
-if(NOT TARGET Eigen3::Eigen)
-    find_path(EIGEN3_INCLUDE_DIR Eigen/Dense PATH_SUFFIXES eigen3)
-    if(NOT EIGEN3_INCLUDE_DIR)
-        message(FATAL_ERROR "Install Eigen3 or set EIGEN3_INCLUDE_DIR to the directory containing Eigen/Dense.")
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+set(standalone OFF)
+if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
+    set(standalone ON)
+endif()
+option(PULSEFIT_BUILD_EXAMPLE "Build the in-memory fitting example" ${standalone})
+option(PULSEFIT_BUILD_TESTS "Build C++ tests" ${standalone})
+
+add_library(PulseFit STATIC src/TemplateFitter.cpp src/PulseFinder.cpp
+                           src/TemplateBuilder.cpp src/TemplateIO.cpp)
+add_library(PulseFit::PulseFit ALIAS PulseFit)
+target_compile_features(PulseFit PUBLIC cxx_std_17)
+set_target_properties(PulseFit PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(PulseFit PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+
+if(PULSEFIT_BUILD_EXAMPLE)
+    add_executable(pulsefit_example examples/fit.cpp)
+    target_link_libraries(pulsefit_example PRIVATE PulseFit)
+endif()
+
+get_filename_component(repo "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+set(calibration "${repo}/pulsefit/data/masterSpline.csv")
+if(PULSEFIT_BUILD_TESTS)
+    include(CTest)
+    if(BUILD_TESTING)
+        foreach(test IN ITEMS core builder template_io regression finder)
+            add_executable(test_${test} tests/test_${test}.cpp)
+            target_link_libraries(test_${test} PRIVATE PulseFit)
+        endforeach()
+        add_test(NAME core COMMAND test_core)
+        add_test(NAME automatic_finder COMMAND test_finder "${calibration}")
+        add_test(NAME builder COMMAND test_builder)
+        add_test(NAME template_io COMMAND test_template_io "${calibration}"
+                 "${CMAKE_CURRENT_BINARY_DIR}/test_grid_tmp.csv")
+        add_test(NAME seeded_reference COMMAND test_regression "${repo}")
+        if(PULSEFIT_BUILD_EXAMPLE)
+            add_test(NAME example COMMAND pulsefit_example "${calibration}")
+        endif()
     endif()
-    add_library(Eigen3::Eigen INTERFACE IMPORTED)
-    set_target_properties(Eigen3::Eigen PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${EIGEN3_INCLUDE_DIR}")
 endif()
 
-set(fitter_dir original/template_fitter/src)
-add_library(original_fitter STATIC ${fitter_dir}/TemplateFitter.cxx)
-target_include_directories(original_fitter PUBLIC ${fitter_dir})
-target_link_libraries(original_fitter PUBLIC Eigen3::Eigen ROOT::Core ROOT::Hist)
-target_compile_features(original_fitter PUBLIC cxx_std_17)
-
-# The builder requires a separate waveform TTree. Never run it on the spline file.
-add_executable(original_builder EXCLUDE_FROM_ALL original/template_builder/template_builder.cxx)
-target_link_libraries(original_builder PRIVATE ROOT::Core ROOT::Hist ROOT::RIO ROOT::Tree ROOT::Graf)
-target_compile_features(original_builder PRIVATE cxx_std_17)
-
-include(CTest)
-if(BUILD_TESTING)
-    add_executable(check_fit tests/check_fit.cpp)
-    target_link_libraries(check_fit PRIVATE original_fitter ROOT::RIO)
-    get_filename_component(repo "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
-    foreach(trace IN ITEMS positive negative overlap gapped)
-        add_test(NAME original_${trace} COMMAND check_fit
-                 "${repo}/examples/fitTemplate.root"
-                 "${repo}/examples/traces/${trace}.csv"
-                 "${repo}/tests/reference/${trace}.txt")
-    endforeach()
-endif()
+set(PULSEFIT_DATA_DIR "${CMAKE_INSTALL_DATADIR}/PulseFit")
+set(config_dir "${CMAKE_INSTALL_LIBDIR}/cmake/PulseFit")
+install(TARGETS PulseFit EXPORT PulseFitTargets ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(DIRECTORY include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+install(FILES "${calibration}" DESTINATION "${PULSEFIT_DATA_DIR}")
+install(EXPORT PulseFitTargets NAMESPACE PulseFit:: DESTINATION "${config_dir}")
+configure_package_config_file(cmake/PulseFitConfig.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/PulseFitConfig.cmake"
+    INSTALL_DESTINATION "${config_dir}" PATH_VARS PULSEFIT_DATA_DIR)
+write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/PulseFitConfigVersion.cmake"
+    COMPATIBILITY SameMajorVersion)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/PulseFitConfig.cmake"
+              "${CMAKE_CURRENT_BINARY_DIR}/PulseFitConfigVersion.cmake" DESTINATION "${config_dir}")

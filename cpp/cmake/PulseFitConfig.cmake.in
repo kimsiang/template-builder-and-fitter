@@ -1,0 +1,4 @@
+@PACKAGE_INIT@
+include("${CMAKE_CURRENT_LIST_DIR}/PulseFitTargets.cmake")
+set_and_check(PulseFit_DATA_DIR "@PACKAGE_PULSEFIT_DATA_DIR@")
+check_required_components(PulseFit)

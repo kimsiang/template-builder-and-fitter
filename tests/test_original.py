@@ -1,4 +1,4 @@
-"""Check the archived inputs even when ROOT and uproot are unavailable."""
+"""Verify both reference calibration files without third-party readers."""
 
 import hashlib
 from pathlib import Path
@@ -6,17 +6,14 @@ import unittest
 
 
 class OriginalInputs(unittest.TestCase):
-    def test_original_sources_and_calibration(self):
+    def test_shared_calibration(self):
         repo = Path(__file__).resolve().parents[1]
-        paths = {p for p in (repo / "cpp/original").rglob("*")
-                 if p.name == "CMakeLists.txt" or p.suffix in {".cc", ".cxx", ".hh"}}
-        paths.add(repo / "examples/fitTemplate.root")
-        checksums = (repo / "cpp/SHA256SUMS").read_text(encoding="ascii").splitlines()
-        for line in checksums:
+        paths = {"examples/fitTemplate.root", "pulsefit/data/masterSpline.csv"}
+        for line in (repo / "cpp/SHA256SUMS").read_text(encoding="ascii").splitlines():
             digest, relative = line.split("  ", 1)
-            path = repo / relative
             with self.subTest(path=relative):
-                self.assertIn(path, paths)
-                paths.remove(path)
-                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), digest)
+                self.assertIn(relative, paths)
+                paths.remove(relative)
+                data = (repo / relative).read_bytes()
+                self.assertEqual(hashlib.sha256(data).hexdigest(), digest)
         self.assertEqual(paths, set())
