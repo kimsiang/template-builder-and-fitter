@@ -27,7 +27,13 @@ def solve(matrix, rhs):
     for k in range(n):
         pivot = max(range(k, n), key=lambda i: abs(a[i][k]))
         if not abs(a[pivot][k]) > tolerance:
-            return None
+            # Rows have unit maximum, but the columns can still differ by
+            # orders of magnitude (e.g. template scale vs pedestal). Compare
+            # a tiny pivot with its original row-scaled column before
+            # declaring a rank loss. Near-dependent columns still fail.
+            norm = max(abs(row[k]) / max(map(abs, row)) for row in matrix)
+            if not abs(a[pivot][k]) > tolerance * norm:
+                return None
         a[k], a[pivot] = a[pivot], a[k]
         for i in range(k + 1, n):
             factor = a[i][k] / a[k][k]

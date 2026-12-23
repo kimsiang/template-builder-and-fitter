@@ -69,6 +69,25 @@ class SolverTests(unittest.TestCase):
         self.assertAlmostEqual(result.scales[0], -2)
         self.assertAlmostEqual(result.chi2, 0)
 
+    def test_template_units_do_not_set_numerical_rank(self):
+        reference = self.fitter.fit(self.adc, 2, sigma=2)
+        for multiplier in (1e-16, 1e16):
+            shape = Template([v * multiplier for v in self.fitter.template.values], -4, 4)
+            fit = TemplateFitter(shape).fit(self.adc, 2, sigma=2)
+            self.assertTrue(fit.converged, fit.status)
+            self.assertAlmostEqual(fit.times[0], reference.times[0])
+            self.assertAlmostEqual(fit.scales[0] * multiplier, reference.scales[0])
+            self.assertAlmostEqual(fit.scale_errors[0] * multiplier, reference.scale_errors[0])
+            self.assertAlmostEqual(fit.pedestal, reference.pedestal)
+            self.assertAlmostEqual(fit.chi2, reference.chi2)
+
+    def test_nearly_coincident_pulses_are_not_resolved(self):
+        fitter = TemplateFitter()
+        trace = [3 + 200 * fitter.evaluate(i - 30.2) for i in range(80)]
+        result = fitter.fit(trace, [30, 30 + 1e-11])
+        self.assertFalse(result.converged)
+        self.assertEqual(result.covariance, ())
+
     def test_large_clock_offsets(self):
         fitter = TemplateFitter()
         adc = [10 + 700 * fitter.evaluate(i - 26.2714) for i in range(80)]
