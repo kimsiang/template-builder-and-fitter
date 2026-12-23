@@ -87,6 +87,15 @@ class BuilderCommandTests(unittest.TestCase):
         shape = load_template(self.output)
         self.assertGreater(max(shape.values), 0)
 
+    def test_generated_template_with_leading_comments(self):
+        files = self.write_pulses()
+        other = self.folder / "previous.csv"
+        other.write_text("\ufeff\n# Filtered channel\n# PulseFit template\n"
+                         "time,value\n0,0\n0.01,0.1\n", encoding="utf-8")
+        summary = self.invoke(self.folder, "-o", self.output)
+        self.assertEqual(summary["input_traces"], len(files))
+        self.assertIn("generated template", self.invoke(other, "-o", self.output, invalid=True))
+
     def test_waveforms_are_protected_even_with_force(self):
         source = self.folder / "raw.csv"
         source.write_text("value\n42\n", encoding="utf-8")

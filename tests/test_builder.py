@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from pulsefit import TemplateBuilder, TemplateFitter
 
@@ -80,6 +81,41 @@ class BuilderTests(unittest.TestCase):
         self.assertEqual(max(build.phase_counts), len(locked))
         self.check_shape(build)
 
+    def test_exact_cdf_bin_edges_and_ties(self):
+        # With 15 distinct phases the second mid-rank is exactly 1/10.
+        pulses = [trace(40 + (i + 0.5)/15 - 0.5, 1200) for i in range(15)]
+        build = TemplateBuilder().build(pulses)
+        self.assertEqual(build.phase_counts, (1, 2) * 5)
+        repeated = TemplateBuilder().build(pulses + pulses)
+        self.assertEqual(repeated.phase_counts, (2, 4) * 5)
+        self.assertEqual(repeated.template, build.template)
+        with self.assertRaisesRegex(ValueError, "phase coverage"):
+            TemplateBuilder(phase_bins=16).build(pulses)
+
+    def test_plateau_vs_two_sample_tie(self):
+        pulse = trace(40.5, 1200)
+        self.assertEqual(pulse[40], pulse[41])
+        plateau = pulse.copy()
+        plateau[42] = plateau[41]
+        result = TemplateBuilder(timing="parabolic").build([pulse, plateau])
+        self.assertEqual(result.accepted, 1)
+        self.assertEqual(result.rejected, {"flat_peak": 1})
+        result.summary()["rejected"].clear()
+        self.assertEqual(result.rejected, {"flat_peak": 1})
+
+    def test_failed_csv_writes_preserve_previous_calibration(self):
+        with TemporaryDirectory() as directory:
+            target = Path(directory) / "trained.csv"
+            with patch("pulsefit.builder.csv.writer", side_effect=OSError("write failed")):
+                with self.assertRaisesRegex(OSError, "write failed"):
+                    self.positive.save(target)
+                self.assertFalse(target.exists())
+                target.write_bytes(b"old calibration")
+                with self.assertRaisesRegex(OSError, "write failed"):
+                    self.positive.save(target, overwrite=True)
+            self.assertEqual(target.read_bytes(), b"old calibration")
+            self.assertEqual(list(Path(directory).iterdir()), [target])
+
     def test_held_out_negative_with_missing_peak(self):
         observed = trace(53.26, -1830, pedestal=1200)
         keep = [i for i in range(N_SAMPLES) if i not in (5, 53, 54, 61)]
@@ -136,6 +172,10 @@ class BuilderTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "trace 1"):
             TemplateBuilder().build([trace(40, 1200), [math.inf] * N_SAMPLES])
+        overflow = [1e308] * N_SAMPLES
+        overflow[40] = 1.1e308
+        with self.assertRaisesRegex(ValueError, "trace 0.*overflow"):
+            TemplateBuilder().build([overflow])
 
     def test_bad_configuration(self):
         for kwargs in (dict(pre_samples=-1), dict(post_samples=-1), dict(phase_bins=0),

@@ -6,10 +6,12 @@ import csv
 import json
 import math
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from itertools import groupby
 from pathlib import Path
 from statistics import fmean, median, pstdev
+from tempfile import NamedTemporaryFile
 from typing import Iterable
 
 from .core import _samples
@@ -19,6 +21,32 @@ from .templates import Template
 def _area(shape):
     step = (shape.t_max - shape.t_min) / (len(shape.values) - 1)
     return step * (math.fsum(shape.values) - 0.5*(shape.values[0] + shape.values[-1]))
+
+
+@contextmanager
+def _template_output(path, overwrite):
+    """Keep an existing calibration intact until the entire CSV has closed."""
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise ValueError("choose a regular output file")
+    if overwrite and path.exists():
+        stream = NamedTemporaryFile(mode="w", encoding="utf-8", newline="",
+                                    dir=path.parent, delete=False)
+        tmp = Path(stream.name)
+        try:
+            with stream:
+                yield stream
+            tmp.chmod(path.stat().st_mode & 0o777)
+            tmp.replace(path)
+        finally:
+            tmp.unlink(missing_ok=True)
+    else:
+        stream = path.open("x", encoding="utf-8", newline="")
+        try:
+            with stream:
+                yield stream
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,7 +65,7 @@ class TemplateBuild:
         return _area(self.template)
 
     def summary(self):
-        return dict(accepted=self.accepted, rejected=self.rejected,
+        return dict(accepted=self.accepted, rejected=dict(self.rejected),
                     input_traces=self.accepted + sum(self.rejected.values()),
                     phase_counts=list(self.phase_counts), area=self.area,
                     peak_offset=self.peak_offset, median_noise=self.median_noise,
@@ -47,10 +75,8 @@ class TemplateBuild:
     def save(self, path, *, overwrite=False):
         """Write a portable CSV with the build summary in a comment."""
         path = Path(path)
-        if path.is_symlink():
-            raise ValueError("choose a regular output file")
         metadata = json.dumps(self.summary(), sort_keys=True, allow_nan=False)
-        with path.open("w" if overwrite else "x", encoding="utf-8", newline="") as stream:
+        with _template_output(path, overwrite) as stream:
             stream.write("# PulseFit template\n# " + metadata + "\n")
             table = csv.writer(stream, lineterminator="\n")
             table.writerow(("time", "value"))
@@ -159,10 +185,16 @@ class TemplateBuilder:
         pedestal, noise = fmean(baseline), pstdev(baseline)
         sign = -1 if self.negative_polarity else 1
         pulse = [sign*(v-pedestal) for v in adc[start:start+length]]
+        if not all(map(math.isfinite, pulse)):
+            raise OverflowError("pedestal subtraction overflow")
         k = self.pre_samples
         height = pulse[k]
         if height <= 0 or height < max(self.min_height, self.min_snr*noise):
             return "weak"
+        # The extremum search returns the first equal sample. Keep a possible
+        # half-sample tie and reject longer plateaus with ambiguous timing.
+        if pulse[k+1] == pulse[k+2] == height:
+            return "flat_peak"
         # A secondary high lobe after a clear valley suggests pileup. Very
         # close merged pulses still require an isolated calibration sample.
         for side in (pulse[:k][::-1], pulse[k+1:]):
@@ -175,6 +207,8 @@ class TemplateBuilder:
         if not math.isfinite(area) or area <= 0:
             return "nonpositive_integral"
         left, right = height-pulse[k-1], height-pulse[k+1]
+        if not math.isfinite(left+right):
+            raise OverflowError("peak curvature overflow")
         if left+right <= 0:
             return "flat_peak"
         # Increases as the true peak moves toward the following sample.
@@ -186,7 +220,10 @@ class TemplateBuilder:
         """Train on contiguous ADC arrays from a single channel and pulse type."""
         records, rejected = [], Counter()
         for index, trace in enumerate(traces):
-            record = self._select(_samples(trace, f"trace {index}"))
+            try:
+                record = self._select(_samples(trace, f"trace {index}"))
+            except OverflowError as exc:
+                raise ValueError(f"trace {index}: calibration arithmetic overflow") from exc
             if isinstance(record, str):
                 rejected[record] += 1
             else:
@@ -194,6 +231,9 @@ class TemplateBuilder:
         n = len(records)
         if not n:
             raise ValueError(f"no usable calibration pulses, rejection counts {dict(rejected)}")
+        if self.timing == "cdf" and n < self.phase_bins:
+            raise ValueError("insufficient phase coverage for CDF timing, use fewer bins "
+                             "or collect more pulses")
         buckets = [[] for _ in range(self.phase_bins)]
         # Mid-ranks keep identical pseudo-times together. Exclude rejected
         # traces from the cumulative distribution, including clipped peaks.
@@ -201,13 +241,19 @@ class TemplateBuilder:
         rank = 0
         for pseudo, group in groupby(records, key=lambda row: row[0]):
             group = list(group)
-            phase = (rank + 0.5*len(group))/n - 0.5 if self.timing == "cdf" else pseudo
+            if self.timing == "cdf":
+                # Integer division assigns exact bin edges to the upper bin.
+                # Reconstructing the rank as phase + 0.5 can round down.
+                mid_rank = 2*rank + len(group)
+                phase = mid_rank / (2*n) - 0.5
+                slot = (mid_rank * self.phase_bins) // (2*n)
+            else:
+                phase = pseudo
+                slot = min(self.phase_bins-1, int((phase+0.5)*self.phase_bins))
             rank += len(group)
-            slot = min(self.phase_bins-1, int((phase+0.5)*self.phase_bins))
             buckets[slot].extend((phase, row[1]) for row in group)
         counts = tuple(map(len, buckets))
-        if self.timing == "cdf" and (n < self.phase_bins or
-                                    sum(c > 0 for c in counts) < min(3, self.phase_bins)):
+        if self.timing == "cdf" and sum(c > 0 for c in counts) < min(3, self.phase_bins):
             raise ValueError("insufficient phase coverage for CDF timing, collect more pulses "
                              "or use timing='parabolic' for synchronized data")
 

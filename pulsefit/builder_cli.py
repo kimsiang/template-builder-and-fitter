@@ -11,6 +11,18 @@ from .builder import TemplateBuilder
 from .waveforms import read_waveform
 
 
+def _is_generated_template(path: Path) -> bool:
+    """Recognize the marker anywhere in the CSV's leading comment block."""
+    with path.open("rb") as stream:
+        for line in stream:
+            header = line.removeprefix(b"\xef\xbb\xbf").strip()
+            if header == b"# PulseFit template":
+                return True
+            if header and not header.startswith(b"#"):
+                break
+    return False
+
+
 def _training_files(inputs: list[Path], output: Path) -> list[Path]:
     """Expand directories in stable order and count each raw file just once."""
     if output.suffix.lower() != ".csv":
@@ -30,9 +42,7 @@ def _training_files(inputs: list[Path], output: Path) -> list[Path]:
         for path in candidates:
             if not path.is_file():
                 raise ValueError(f"{path}: expected a waveform CSV file or directory")
-            with path.open("rb") as stream:
-                header = stream.readline(128).removeprefix(b"\xef\xbb\xbf").strip()
-            if header == b"# PulseFit template":
+            if _is_generated_template(path):
                 if folder:
                     continue
                 raise ValueError(f"{path}: generated template, expected a raw waveform")
