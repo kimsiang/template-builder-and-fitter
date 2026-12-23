@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+*.bundle
+.DS_Store
+pulsefit-demo-*/
+.ipynb_checkpoints/
+*.partial
+.venv-*/
