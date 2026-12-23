@@ -65,6 +65,22 @@ class BuilderTests(unittest.TestCase):
             summary = json.loads(json.dumps(build.summary(), allow_nan=False))
             self.assertEqual(summary["accepted"], N_TRAIN)
 
+    def test_phase_profiles_recover_interleaved_knots(self):
+        built = self.negative
+        self.assertEqual(len(built.phase_profiles), 10)
+        self.assertGreater(built.normalization, 0)
+        model = TemplateFitter(built.template)
+        for index, profile in enumerate(built.phase_profiles):
+            self.assertEqual(profile.bin_index, index)
+            self.assertEqual(profile.count, built.phase_counts[index])
+            self.assertAlmostEqual(profile.phase, (index + 0.5) / 10 - 0.5)
+            self.assertEqual(len(profile.values), 81)
+            # Uniform phases place the central knots exactly on the 0.01 grid.
+            for lag in range(-5, 6):
+                x = lag - profile.phase - built.peak_offset
+                expected = profile.values[lag + built.settings.pre_samples] / built.normalization
+                self.assertAlmostEqual(model.evaluate(x), expected, places=11)
+
     def test_parabolic_alignment(self):
         build = TemplateBuilder(timing="parabolic", phase_bins=8).build(training())
         self.assertEqual(build.accepted, N_TRAIN)
@@ -79,6 +95,9 @@ class BuilderTests(unittest.TestCase):
         build = TemplateBuilder(timing="parabolic").build(locked)
         self.assertEqual(build.accepted, len(locked))
         self.assertEqual(max(build.phase_counts), len(locked))
+        self.assertEqual(len(build.phase_profiles), 1)
+        self.assertEqual(build.phase_profiles[0].count, len(locked))
+        self.assertEqual(build.phase_profiles[0].bin_index, build.phase_counts.index(len(locked)))
         self.check_shape(build)
 
     def test_exact_cdf_bin_edges_and_ties(self):

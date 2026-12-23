@@ -50,6 +50,19 @@ def _template_output(path, overwrite):
 
 
 @dataclass(frozen=True, slots=True)
+class PhaseProfile:
+    """One populated bin before spline fitting.
+
+    Values are trimmed means of area-normalized ADC excursions. Sample k
+    is at k - pre_samples - phase before shifting the spline maximum to zero.
+    """
+    bin_index: int
+    phase: float
+    count: int
+    values: tuple[float, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class TemplateBuild:
     """Calibration result including the selected phase distribution and cut flow."""
     template: Template
@@ -59,6 +72,9 @@ class TemplateBuild:
     settings: TemplateBuilder
     peak_offset: float
     median_noise: float
+    # In-memory diagnostics. Keep the portable calibration format unchanged.
+    phase_profiles: tuple[PhaseProfile, ...] = ()
+    normalization: float = 1.0  # Area of the recentered spline before final rescaling.
 
     @property
     def area(self):
@@ -260,13 +276,16 @@ class TemplateBuilder:
         # Within a phase bin the shift is nearly constant. Robustly average
         # at each sample, then interpolate nonuniform bin centers.
         knots = []
-        for bucket in buckets:
+        profiles = []
+        for slot, bucket in enumerate(buckets):
             if not bucket:
                 continue
             phase = fmean(row[0] for row in bucket)
             columns = zip(*(row[1] for row in bucket))
-            for lag, values in enumerate(columns, -self.pre_samples):
-                knots.append((lag-phase, _trimmed_mean(values)))
+            means = tuple(_trimmed_mean(column) for column in columns)
+            profiles.append(PhaseProfile(slot, phase, len(bucket), means))
+            knots.extend((lag - phase, mean)
+                         for lag, mean in enumerate(means, -self.pre_samples))
         knots.sort()
         x, y = zip(*knots)
         pre, post = self.pre_samples, self.post_samples
@@ -285,4 +304,4 @@ class TemplateBuilder:
             raise ValueError("invalid integrated template, check the chosen window")
         shape = Template(tuple(value/total for value in values), -pre, post)
         return TemplateBuild(shape, n, dict(rejected), counts, self,
-                             offset, median(row[2] for row in records))
+                             offset, median(row[2] for row in records), tuple(profiles), total)
