@@ -30,4 +30,11 @@ TemplateFitter::Output findPulses(TemplateFitter& fitter, const std::vector<doub
 TemplateFitter::Output findPulses(TemplateFitter& fitter, const std::vector<double>& trace,
                                   const FinderOptions& options, const std::vector<double>& errors);
 
+// Optional second start for a poorly described single hit on a contiguous
+// trace. Supply the original trace, fitter, cuts and scalar sample noise.
+// Only an accepted retry replaces both the result and fitter diagnostics.
+bool retrySingle(TemplateFitter& fitter, const std::vector<double>& trace,
+                 TemplateFitter::Output& fit, const FinderOptions& cfg,
+                 double noise, double chi2Limit = 5.0);
+
 }  // namespace pulsefit

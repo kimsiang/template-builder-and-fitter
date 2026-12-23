@@ -144,4 +144,62 @@ TemplateFitter::Output findPulses(TemplateFitter& fitter, const std::vector<doub
     return best;
 }
 
+bool retrySingle(TemplateFitter& fitter, const std::vector<double>& trace,
+                 TemplateFitter::Output& fit, const FinderOptions& cfg,
+                 double noise, double chi2Limit) {
+    validate(cfg);
+    if (!std::isfinite(chi2Limit) || chi2Limit <= 0)
+        throw std::invalid_argument("chi2Limit must be finite and positive");
+    if (!fit.converged || fit.times.size() != 1 || cfg.maxPulses < 2) return false;
+    if (!std::isfinite(fit.chi2))
+        throw std::invalid_argument("the single-pulse fit is missing fit quality");
+    if (fit.chi2 <= chi2Limit) return false;
+
+    const auto n = trace.size();
+    if (!std::isfinite(noise) || noise <= 0)
+        throw std::invalid_argument("noise must be finite and positive");
+    if (fit.model.size() != n || fit.residuals.size() != n || fit.scales.size() != 1)
+        throw std::invalid_argument("use the same trace as the original search");
+    if (!std::all_of(trace.begin(), trace.end(), [](double v) { return std::isfinite(v); }))
+        throw std::invalid_argument("expected finite samples");
+    if (n <= 5) return false;
+    for (std::size_t i = 0; i < n; ++i) {
+        const double y = fit.model[i] + noise * fit.residuals[i];
+        const double tolerance = std::max(1e-8, 1e-10 * std::max(std::abs(trace[i]), std::abs(y)));
+        if (!std::isfinite(y) || std::abs(trace[i] - y) > tolerance)
+            throw std::invalid_argument("trace or noise does not match the original search");
+    }
+
+    const double sign = cfg.negativePolarity ? -1.0 : 1.0;
+    const auto extreme = cfg.negativePolarity ? std::min_element(trace.begin(), trace.end())
+                                              : std::max_element(trace.begin(), trace.end());
+    const double peak = static_cast<double>(extreme - trace.begin());
+    const double length = static_cast<double>(n);
+    if (sign * (*extreme) <= sign * cfg.peakCutoff || sign * fit.scales.front() <= 0 ||
+        peak <= cfg.wiggleRoom || peak + cfg.wiggleRoom >= length) return false;
+
+    double strongest = cfg.residualCutoff;
+    std::size_t candidate = n;
+    for (std::size_t i = 0; i < n; ++i) {
+        const double distance = std::abs(static_cast<double>(i) - peak);
+        if (distance == 0 || distance < cfg.deadTime) continue;
+        const double height = sign * fit.residuals[i] * noise;
+        if (height > strongest) {
+            strongest = height;
+            candidate = i;
+        }
+    }
+    if (candidate == n) return false;
+
+    // Re-anchor the primary at its raw extremum for this one additional fit.
+    const std::vector<double> seeds{peak, static_cast<double>(candidate)};
+    auto trial = fitter;
+    auto alternative = trial.fit(trace, seeds, noise);
+    if (!acceptPileup(alternative, seeds, length, cfg, sign) || alternative.chi2 > chi2Limit)
+        return false;
+    fit = std::move(alternative);
+    fitter = std::move(trial);
+    return true;
+}
+
 }  // namespace pulsefit

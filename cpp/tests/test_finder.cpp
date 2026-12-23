@@ -12,6 +12,7 @@ namespace {
 using pulsefit::FinderOptions;
 using pulsefit::TemplateFitter;
 using pulsefit::findPulses;
+using pulsefit::retrySingle;
 
 void check(bool value, const char* message) {
     if (!value) throw std::runtime_error(message);
@@ -83,6 +84,35 @@ void exercise(TemplateFitter& fitter) {
     check(out.converged && out.times == one.times, "scale ratio veto");
     check(out.residuals == fitter.getResiduals() && fitter.covariance() == covariance,
           "rejected candidate changed the accepted fit diagnostics");
+
+    // Start with a deliberately underfit trace. A vetoed second start must
+    // preserve both the original single and its diagnostics.
+    for (const bool negative : {false, true}) {
+        const auto& trace = negative ? inverted : pair;
+        cfg = {};
+        cfg.negativePolarity = negative;
+        cfg.maxPulses = 1;
+        auto retry = findPulses(fitter, trace, cfg, 1.65);
+        check(retry.converged && retry.chi2 > 5, "underfit single required for retry");
+        check(!retrySingle(fitter, trace, retry, cfg, 1.65), "retry ignored pulse cap");
+        const auto before = retry;
+        const auto cov = fitter.covariance();
+        cfg.maxPulses = 2;
+        cfg.ratioCutoff = 0.8;
+        check(!retrySingle(fitter, trace, retry, cfg, 1.65), "retry ignored ratio cut");
+        invalid([&]{ retrySingle(fitter, trace, retry, cfg, 1.0); });
+        invalid([&]{ retrySingle(fitter, trace, retry, cfg, 1.65, 0); });
+        check(retry.times == before.times && retry.scales == before.scales &&
+              fitter.getResiduals() == before.residuals && fitter.covariance() == cov,
+              "rejected retry changed the original fit");
+        cfg.ratioCutoff = 0.025;
+        check(retrySingle(fitter, trace, retry, cfg, 1.65), "retry missed pair");
+        checkPulse(retry, 0, 32.35, negative ? -1000 : 1000);
+        checkPulse(retry, 1, 16.42, negative ? -240 : 240);
+        check(retry.chi2 <= 5 && retry.residuals == fitter.getResiduals() &&
+              fitter.covariance().size() == 5, "accepted retry diagnostics");
+        check(!retrySingle(fitter, trace, retry, cfg, 1.65), "retry repeated on pair");
+    }
 
     // The largest residual is at the original extremum. With dead time
     // disabled, the second seed must still be at a distinct sample.
