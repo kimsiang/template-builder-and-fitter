@@ -1,5 +1,6 @@
 """PulseFit injection study. The matching notebook cells are the documentation."""
 from random import Random
+from math import isfinite
 import pulsefit as pf
 
 # %% design
@@ -15,7 +16,20 @@ selection = pf.FinderOptions(
     ratio_cutoff=0.025, dead_time=3, scale_cutoff=30, max_pulses=4,
 )
 
+def validate_grid():
+    # The seed encodes each axis in thousandths. Avoid shared random streams.
+    for values in (GAPS, RATIOS, NOISE):
+        if (not values or not all(isfinite(v) and v > 0 for v in values) or
+                len({round(v * 1000) for v in values}) != len(values)):
+            raise ValueError("each axis needs positive, distinct settings at seed precision")
+    if max(RATIOS) > 1 or not isfinite(PERIOD) or PERIOD <= 0:
+        raise ValueError("check the sampling period and weak/strong ratios")
+    if not isfinite(TOL) or TOL <= 0:
+        raise ValueError("use a positive matching tolerance")
+
+
 def design():
+    validate_grid()
     for noise in NOISE:
         yield 0.0, 0.0, noise, 1000  # isolated controls
         for ratio in RATIOS:
@@ -42,18 +56,23 @@ def clock_offset(model):
         t = 34 + (i + 0.5) / 64
         adc, *_ = digitize(t, 0, 0, 0, False, Random(i))
         fit = model.find(adc, sigma=1.65, options=selection)
-        assert fit.converged and len(fit.times) == 1
+        if not fit.converged or len(fit.times) != 1:
+            raise ValueError(f"Clock calibration failed at phase index {i}")
         offsets.append(fit.times[0] - t)
     return sum(offsets) / len(offsets)
 
 # %% trial
-def trial(model, offset, gap, ratio, noise, k):
+def injection(gap, ratio, noise, k):
     # Stable seeds make individual events replayable in any order.
     seed = (SEED, round(1000*gap), round(1000*ratio), round(1000*noise), k)
     rng = Random(str(seed))
     t = 34 + rng.random()
     early = bool(ratio and ratio < 1 and rng.random() < 0.5)
-    adc, shifts, sizes, clip = digitize(t, gap, ratio, noise, early, rng)
+    return early, digitize(t, gap, ratio, noise, early, rng)
+
+
+def trial(model, offset, gap, ratio, noise, k):
+    early, (adc, shifts, sizes, clip) = injection(gap, ratio, noise, k)
     fit = model.find(adc, sigma=noise, options=selection)
     hits = sorted(zip(fit.times, fit.scales))
     n = len(hits) if fit.converged else 0
@@ -64,7 +83,7 @@ def trial(model, offset, gap, ratio, noise, k):
         ds = max(abs(hits[i][1] / sizes[i] - 1) for i in (0, 1))
         dg = PERIOD * (err[1] - err[0])
     return dict(gap_ns=gap, ratio=ratio, noise_adc=noise, event=k,
-                phase=t-34, weak_first=int(early), clipped=int(clip),
+                phase=shifts[0]-34, weak_first=int(early), clipped=int(clip),
                 n_found=n, status=fit.status, max_time_err=dt,
                 max_rel_scale_err=ds, gap_err_ns=dg)
 
