@@ -29,6 +29,8 @@ cmake --build build/standalone --parallel
 ./build/standalone/pulsefit-cpp --template pulsefit/data/masterSpline.csv --times 28,34 examples/traces/overlap.csv
 ```
 
+To use [Eigen for vectorized waveform arithmetic](cpp/README.md#optional-eigen-support), add `-DPULSEFIT_USE_EIGEN=ON` when configuring the C++ build. The default build uses the standard library. Both builds read the same templates and return the same result format.
+
 Omit `--times` to search automatically. To train a new template from isolated pulses, see the [notebook](PulseFit-Tutorial.ipynb) or [C++ builder example](cpp/README.md#build-a-template-and-fit-a-trace).
 
 ## Notebook and Monte Carlo study

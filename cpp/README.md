@@ -1,6 +1,6 @@
 # PulseFit for C++17
 
-The [template builder](include/pulsefit/TemplateBuilder.hpp), [seeded fitter](include/pulsefit/TemplateFitter.hpp) and [automatic search](include/pulsefit/PulseFinder.hpp) accept standard C++ vectors. The two command-line programs read waveform CSV files. They use only the C++ standard library.
+The [template builder](include/pulsefit/TemplateBuilder.hpp), [seeded fitter](include/pulsefit/TemplateFitter.hpp) and [automatic search](include/pulsefit/PulseFinder.hpp) accept standard C++ vectors. The two command-line programs read waveform CSV files. The default build uses only the C++ standard library. You can enable Eigen for the waveform calculations.
 
 ## Build
 
@@ -16,6 +16,20 @@ cmake --build build/standalone --parallel
 With a multi-configuration generator, build with `--config Release`, use `ctest -C Release` and look for the executables under `Release/`. The `-cpp` suffix keeps these commands distinct from the installed Python commands.
 
 The [portable calibration](../pulsefit/data/masterSpline.csv) contains cubic coefficients, with one row per knot. Its location lets the Python wheel include the same file. C++ reads the CSV directly. If you copy only `cpp/`, the library, commands and self-contained tests still build. Supply your own template and traces or copy the shared example data separately.
+
+## Optional Eigen support
+
+Configure a separate Release build to use Eigen. CMake accepts an installed `Eigen3::Eigen` target or the directory containing `Eigen/Core`. If the headers are outside the normal search path, append `-DEIGEN3_INCLUDE_DIR=/path/to/eigen3` to the first command.
+
+```sh
+cmake -S cpp -B build/eigen -DCMAKE_BUILD_TYPE=Release -DPULSEFIT_USE_EIGEN=ON
+cmake --build build/eigen --parallel
+(cd build/eigen && ctest --output-on-failure)
+```
+
+Eigen maps the existing sample buffers for dot products, model evaluation and residuals. Both builds share the small linear solves, curvature checks, pulse selection and public API. Vectorized sums can differ slightly in the last digits. Eigen is only needed to compile the enabled build. Programs that link the installed library use the same standard C++ headers as before.
+
+If you request Eigen and CMake cannot locate it, configuration stops with an error. Use `-DPULSEFIT_USE_EIGEN=OFF` to return to the standard build. This setting has no effect on Python.
 
 ## Build a template and fit a trace
 
@@ -77,3 +91,17 @@ cmake -S cpp -B build/standalone -DPULSEFIT_PYTHON_TESTS=ON
 cmake --build build/standalone --parallel
 (cd build/standalone && ctest --output-on-failure)
 ```
+
+## Compare fit speed
+
+With both Release builds above, run the following from the repository root.
+
+```sh
+cmake --build build/standalone --target fit_benchmark
+cmake --build build/eigen --target fit_benchmark
+python3 cpp/benchmarks/compare.py build/standalone/fit_benchmark build/eigen/fit_benchmark
+```
+
+The [C++ benchmark](benchmarks/fit.cpp) pre-generates 64 synthetic traces per case, each with 128 samples and a different arrival phase. It checks recovery before timing. It measures seeded fits for one, two and four pulses and an automatic search on the same two-pulse traces. File input, pulse generation and initialization are outside the timed loop.
+
+The [comparison script](benchmarks/compare.py) alternates build order for eight rounds of 8,192 traces per case, checks result checksums and reports median nanoseconds per trace. The speedup is standard time divided by Eigen time. Values above 1 favor Eigen. Use `--rounds` and `--traces` to change the run length. To measure one executable without Python, run `./build/eigen/fit_benchmark pulsefit/data/masterSpline.csv 8192`.
