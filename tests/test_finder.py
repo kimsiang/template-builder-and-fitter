@@ -51,6 +51,25 @@ class FinderTests(unittest.TestCase):
         self.assertTrue(result.converged)
         self.assertEqual(len(result.times), 1)
 
+    def test_zero_dead_time_still_seeds_a_distinct_sample(self):
+        # A local mismatch leaves the largest residual at the original peak.
+        trace = [base + 90 * self.fitter.evaluate(i - 55.2)
+                 for i, base in enumerate(self.single)]
+        trace[32] += 55
+        result = self.fitter.find(trace, options=FinderOptions(dead_time=0, max_pulses=2))
+        self.assertTrue(result.converged)
+        self.assertEqual(len(result.times), 2)
+        self.assertAlmostEqual(result.times[1], 55.2, delta=0.02)
+
+    def test_ratio_cut_applies_only_to_additional_pulses(self):
+        # The later pulse lies on the early pulse's tail and is found first.
+        trace = [base + 950 * self.fitter.evaluate(i - 35.45)
+                 for i, base in enumerate(self.single)]
+        options = FinderOptions(ratio_cutoff=1.0)
+        result = self.fitter.find(trace, options=options)
+        self.check_pulses(result, (35.45, 950), (32.35, 1000))
+        self.assertEqual(len(self.fitter.find(self.pair, options=options).times), 1)
+
     def test_two_pulse_scan(self):
         # Noiseless checks with the bundled pulse shape. The larger scale
         # need not produce the highest raw sample in a strongly merged pair.

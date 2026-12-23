@@ -20,8 +20,8 @@ class FinderOptions:
     The wiggle room bounds movement from the primary peak, and twice this
     value bounds movement from each seed in a joint fit. Dead time is the
     minimum separation between fitted pulses. Each scale must pass the
-    absolute cutoff and, for pileup, the ratio to the primary scale must
-    exceed the ratio cutoff. The pulse cap includes the primary.
+    absolute cutoff. Each additional pulse must exceed the ratio cutoff
+    relative to the first detected pulse. The pulse cap includes the primary.
     """
 
     negative_polarity: bool = False
@@ -65,7 +65,11 @@ def _accept_pileup(result: FitResult, seeds: tuple[float, ...], n: int,
     for i, (time, scale, seed) in enumerate(zip(result.times, result.scales, seeds, strict=True)):
         if not 0 <= time < n or abs(time - seed) >= 2 * cfg.wiggle_room:
             return False
-        if sign * scale <= cfg.scale_cutoff or scale / result.scales[0] <= cfg.ratio_cutoff:
+        if sign * scale <= cfg.scale_cutoff:
+            return False
+        # The raw extremum can be a weaker pulse superposed on a tail.
+        # Compare only additional pulses to this primary, not it to itself.
+        if i and scale / result.scales[0] <= cfg.ratio_cutoff:
             return False
         if any(abs(time - other) < cfg.dead_time for other in result.times[:i]):
             return False
@@ -127,7 +131,8 @@ def find_pulses(fitter: TemplateFitter, trace: Iterable[float], *,
         candidate = None
         strongest = cfg.residual_cutoff
         for i, residual in enumerate(basis.residuals):
-            if abs(i - peak) < cfg.dead_time:
+            # Even at zero dead time the raw extremum is already seeded.
+            if i == peak or abs(i - peak) < cfg.dead_time:
                 continue
             adc = sign * residual * errors[i]  # Undo weighting before the ADC cut.
             if adc > strongest:
