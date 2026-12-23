@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import csv
 import math
-import sys
 from dataclasses import dataclass, field
-from ._data import _open_default
 from pathlib import Path
 from typing import TextIO
+
+from ._data import _open_default
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,7 +41,7 @@ class Template:
 def _read_csv(stream: TextIO) -> list[tuple[float, ...]]:
     rows = []
     width = None
-    for line, fields in enumerate(csv.reader(stream), 1):
+    for line, fields in enumerate(csv.reader(stream, strict=True), 1):
         if not fields or (len(fields) == 1 and not fields[0].strip()):
             continue
         if fields[0].lstrip().startswith("#"):
@@ -73,8 +73,9 @@ def _read_root(path: Path, key: str) -> list[tuple[float, ...]]:
         if key not in root:
             raise ValueError(f"no object named {key!r}")
         spline = root[key]
-        if spline.classname != "TSpline3":
-            raise ValueError(f"{key!r} is {spline.classname}, expected TSpline3")
+        classname = getattr(spline, "classname", type(spline).__name__)
+        if classname != "TSpline3":
+            raise ValueError(f"{key!r} is {classname}, expected TSpline3")
         fields = ("fX", "fY", "fB", "fC", "fD")
         rows = [tuple(float(p.member(f)) for f in fields) for p in spline.member("fPoly")]
         if len(rows) < 2 or len(rows) != spline.member("fNp"):
@@ -104,9 +105,11 @@ def _sample(rows: list[tuple[float, ...]], points: int) -> Template:
         raise ValueError("invalid template spacing")
 
     if sampled:
-        tolerance = 1e-8 * step + 8 * sys.float_info.epsilon * max(abs(lo), abs(hi))
+        # Compare offsets, so a large timestamp origin cannot hide a missing
+        # sample. Reject ambiguous grids once rounding spans a quarter step.
+        tolerance = min(step / 4, 1e-8 * step + max(math.ulp(lo), math.ulp(hi)))
         for i, (x, _) in enumerate(rows):
-            if abs(x - (lo + i * step)) > tolerance:
+            if abs((x - lo) - i * step) > tolerance:
                 raise ValueError("time,value template must be evenly spaced")
         return Template(tuple(row[1] for row in rows), lo, hi)
 
@@ -114,8 +117,12 @@ def _sample(rows: list[tuple[float, ...]], points: int) -> Template:
     # start intervals, so even the last sample uses the penultimate knot.
     interval = 0
     values = []
+    previous = -math.inf
     for i in range(points):
         x = lo + i * step
+        if x <= previous:
+            raise ValueError("spline grid spacing is too small for the time coordinates")
+        previous = x
         while interval + 2 < len(rows) and x > rows[interval + 1][0]:
             interval += 1
         x0, y, b, c, d = rows[interval]

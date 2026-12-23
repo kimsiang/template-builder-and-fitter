@@ -67,6 +67,20 @@ class TemplateTests(unittest.TestCase):
                 with self.subTest(points=bad), self.assertRaisesRegex(ValueError, "points"):
                     load_template(path, points=bad)
 
+    def test_large_time_origin_does_not_hide_gaps(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "offset.csv"
+            t = 10**15
+            path.write_text(f"{t},0\n{t+1},1\n{t+2},0\n", encoding="ascii")
+            self.assertEqual(load_template(path).values, (0., 1., 0.))
+            path.write_text(f"{t},0\n{t+1},1\n{t+3},0\n", encoding="ascii")
+            with self.assertRaisesRegex(ValueError, "evenly spaced"):
+                load_template(path)
+            path.write_text(f"{t},0,1,0,0\n{t+1},1,0,0,0\n", encoding="ascii")
+            for points in (11, 100):
+                with self.assertRaisesRegex(ValueError, "spacing"):
+                    load_template(path, points=points)
+
     def test_reject_invalid_csv(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "invalid.csv"
@@ -75,7 +89,7 @@ class TemplateTests(unittest.TestCase):
             for data in (
                 "", "x,y,b,c,d\n", "0,1\n", "0,1\n0,2", "0,1\n-1,2",
                 "0,1\n1,2\n3,3", "0,1\n1,2,3", "0,1\n1,nan", "0,1\n1,2!",
-                "0,1\n1,", "0,1,2\n1,2,3", "x,y,b,c,d\n0,0,0,0,1\n1,1,3,3",
+                "0,1\n1,", '0,1\n1,"2', "0,1,2\n1,2,3", "x,y,b,c,d\n0,0,0,0,1\n1,1,3,3",
                 "0,0,0,0,1e308\n2,1,2,3,4",
             ):
                 path.write_text(data, encoding="utf-8")
@@ -90,6 +104,8 @@ class TemplateTests(unittest.TestCase):
 
     @unittest.skipUnless(find_spec("uproot"), "optional uproot package unavailable")
     def test_root_equivalence_and_key_selection(self):
+        import uproot
+
         self.assertEqual(load_template(ROOT_FILE), load_template())
         other = load_template(ROOT_FILE, key="realTimeSpline", points=25)
         self.assertEqual((other.t_min, other.t_max, len(other.values)), (0.002, 1.0, 25))
@@ -97,6 +113,12 @@ class TemplateTests(unittest.TestCase):
             load_template(ROOT_FILE, key="ptimes")
         with self.assertRaisesRegex(ValueError, "no object"):
             load_template(ROOT_FILE, key="absent")
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "directory.root"
+            with uproot.recreate(path) as root:
+                root.mkdir("calibration")
+            with self.assertRaisesRegex(ValueError, "TSpline3"):
+                load_template(path, key="calibration")
 
 
 if __name__ == "__main__":
