@@ -73,11 +73,14 @@ hr { border: 0; border-top: 1px solid var(--line); }
 table { width: 100%; border-collapse: collapse; font-size: .93em; font-variant-numeric: tabular-nums; }
 th, td { padding: .36em .65em; text-align: left; vertical-align: top; }
 th { color: white; background: var(--indigo); }
+[data-language="C++"] table:has(th:nth-child(2):last-child) th:first-child { width: 37%; }
+[data-language="C++"] .prose pre + .scroll { margin-top: .65em; }
 tr:nth-child(even) td { background: #f1f5f9; }
 .scroll { overflow-x: auto; }
 math { font-family: "Latin Modern Math", "STIX Two Math", math; }
 math[display="block"] { font-size: 1.1em; margin: .4em auto; }
 figure { margin: 0; }
+.prose img { display: block; height: auto; width: 100%; }
 figure img { display: block; width: var(--width); max-width: 100%; height: auto; margin: auto; }
 code, pre { font-family: var(--mono); font-variant-ligatures: none; }
 :not(pre) > code { font-size: .9em; color: var(--indigo); background: #eff4fc; padding: 0 .12em; }

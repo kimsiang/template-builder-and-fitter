@@ -30,6 +30,13 @@ if(NOT result MATCHES [=["accepted":200[,}]]=] OR NOT result MATCHES [=["points"
     message(FATAL_ERROR "Unexpected calibration summary: ${result}")
 endif()
 
+run(0 "${FITTER}" "${demo}/raw/single.csv" --template "${demo}/shape.csv"
+    --negative --peak-cutoff -100 --residual-cutoff 20 --max-pulses 4)
+if(NOT result MATCHES [=["converged":true]=] OR NOT result MATCHES [=["ndof":125[,}]]=]
+   OR NOT result MATCHES [=["times":\[35[.]186[0-9]*\]]=])
+    message(FATAL_ERROR "Expected a single pulse near 35.19 samples. ${result}")
+endif()
+
 run(0 "${FITTER}" "${demo}/raw/overlap.csv" --template "${demo}/shape.csv"
     --negative --peak-cutoff -100 --residual-cutoff 20 --max-pulses 4 --diagnostics)
 if(NOT result MATCHES [=["converged":true]=] OR NOT result MATCHES [=["ndof":123[,}]]=]

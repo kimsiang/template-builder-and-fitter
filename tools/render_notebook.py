@@ -16,7 +16,7 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-TITLE = "PulseFit Python tutorial"
+TITLE = "PulseFit for Python and C++"
 
 
 def text(value):
@@ -91,7 +91,15 @@ def render_cell(cell, section):
     meta = cell.get("metadata", {})
     source = text(cell["source"]).rstrip("\n")
     if cell["cell_type"] == "markdown":
-        return markdown(source)
+        html = markdown(source)
+        for name, data in cell.get("attachments", {}).items():
+            payload = "".join(text(data["image/png"]).split())
+            base64.b64decode(payload, validate=True)
+            html = html.replace(f'src="attachment:{escape(name)}"',
+                                f'src="data:image/png;base64,{payload}"')
+        if 'src="attachment:' in html:
+            raise ValueError("unresolved notebook image attachment")
+        return html
     if cell["cell_type"] != "code":
         raise ValueError(f"unsupported cell type {cell['cell_type']}")
     parts = []
@@ -122,6 +130,7 @@ def document(path):
     for number, cells in pages.items():
         section = cells[0]["metadata"].get("section") or f"Page {number}"
         name = escape(section)
+        language = "C++" if cells[0]["metadata"].get("language") == "cpp" else "PYTHON"
         links.append(f'<li><a href="#page-{number}">{name}</a></li>')
         compact = any(c["metadata"].get("compact") for c in cells)
         note = "Utility code is available in the notebook and HTML." if compact else escape(path.name)
@@ -130,8 +139,8 @@ def document(path):
         except ValueError as exc:
             raise ValueError(f"page {number}: {exc}") from exc
         sheets.append(f"""
-<article class="sheet" id="page-{number}" aria-label="{name}">
-<header><b>PULSEFIT &nbsp; / &nbsp; PYTHON</b><span>{name}</span></header>
+<article class="sheet" data-language="{language}" id="page-{number}" aria-label="{name}">
+<header><b>PULSEFIT &nbsp; / &nbsp; {language}</b><span>{name}</span></header>
 <div class="content">{content}</div>
 <footer><a class="screen" href="#contents">Contents</a><span class="paper">{note}</span>
 <strong>{number:02d} / {len(pages):02d}</strong></footer>

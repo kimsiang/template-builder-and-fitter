@@ -8,6 +8,7 @@ import unittest
 
 import pulsefit as pf
 from study import experiment
+from tools.sync_cpp_guide import LABELS, chapter
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -22,8 +23,15 @@ class NotebookTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cells = json.loads((ROOT / "PulseFit-Tutorial.ipynb").read_text(encoding="utf8"))["cells"]
+        cls.cells = cells
         cls.code = ["".join(c["source"]) for c in cells if c["cell_type"] == "code"]
         cls.outputs = [o for c in cells for o in c.get("outputs", [])]
+
+    def test_cpp_chapter_matches_github_guide(self):
+        start = len(self.cells) - len(LABELS)
+        guides = list(chapter(self.cells[start - 1]["metadata"]["page"] + 1))
+        self.assertEqual(self.cells[start:], guides, "Run python3 tools/sync_cpp_guide.py")
+        self.assertEqual(sum("attachments" in c for c in guides), 1)
 
     def test_saved_execution(self):
         self.assertFalse([o for o in self.outputs if o["output_type"] == "error"])
