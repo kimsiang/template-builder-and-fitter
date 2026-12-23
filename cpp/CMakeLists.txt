@@ -43,6 +43,11 @@ else()
     message(STATUS "PulseFit waveform arithmetic: standard C++")
 endif()
 
+if(standalone)
+    add_executable(fit_benchmark EXCLUDE_FROM_ALL benchmarks/fit.cpp)
+    target_link_libraries(fit_benchmark PRIVATE PulseFit)
+endif()
+
 if(PULSEFIT_BUILD_CLI)
     add_executable(pulsefit-cpp cli/main.cpp)
     add_executable(templateBuilder-cpp cli/build.cpp)
