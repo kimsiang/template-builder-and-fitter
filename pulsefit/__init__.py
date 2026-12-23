@@ -1,0 +1,12 @@
+"""Standalone template calibration and pulse fitting in Python."""
+from .templates import Template, load_template
+from .core import FitResult, TemplateFitter
+from .builder import TemplateBuild, TemplateBuilder
+from .finder import FinderOptions, find_pulses
+from .waveforms import Waveform, read_waveform, demo_trace
+from .plotting import plot_fit
+
+__version__ = "1.1.0"
+__all__ = ["Template", "load_template", "FitResult", "TemplateFitter", "FinderOptions",
+           "find_pulses", "Waveform", "read_waveform", "demo_trace", "plot_fit",
+           "TemplateBuild", "TemplateBuilder"]

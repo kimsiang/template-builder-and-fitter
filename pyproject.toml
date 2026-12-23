@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pulsefit-standalone"
+version = "1.1.0"
+description = "Standard-library waveform template fitting and pileup search"
+requires-python = ">=3.10"
+readme = "README.md"
+dependencies = []
+
+[project.optional-dependencies]
+root = ["uproot>=5"]
+plot = ["matplotlib>=3.6"]
+notebook = ["matplotlib>=3.6", "jupyterlab>=4", "ipykernel>=6"]
+render = ["playwright>=1.40", "pygments>=2.14", "nbformat>=5"]
+
+[project.scripts]
+pulsefit = "pulsefit.cli:main"
+templateBuilder = "pulsefit.builder_cli:builder_main"
+
+[tool.setuptools]
+packages = ["pulsefit"]
+include-package-data = false
+
+[tool.setuptools.package-data]
+pulsefit = ["data/masterSpline.csv"]
