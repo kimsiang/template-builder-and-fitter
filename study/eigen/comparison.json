@@ -1,0 +1,69 @@
+{
+  "build": "PulseFit 1.1.1 | GNU 14.2.0 | Eigen 3.4.0 | Release",
+  "python_clock": -0.15507068260747203,
+  "eigen_clock": -0.15507068260747203,
+  "template_sha256": "7c8170a67b82f56e921655dad645c7f52224eb957bb06c5ec6abd5c100f66f33",
+  "validation": {
+    "single": {
+      "trials": 1000,
+      "python": [
+        0,
+        0,
+        0
+      ],
+      "eigen": [
+        0,
+        0,
+        0
+      ],
+      "mismatched": 0
+    },
+    "5.25": {
+      "trials": 1000,
+      "python": [
+        956,
+        1000,
+        44
+      ],
+      "eigen": [
+        955,
+        1000,
+        45
+      ],
+      "mismatched": 1
+    },
+    "5.50": {
+      "trials": 1000,
+      "python": [
+        977,
+        1000,
+        23
+      ],
+      "eigen": [
+        978,
+        1000,
+        22
+      ],
+      "mismatched": 3
+    },
+    "uniform": {
+      "trials": 3000,
+      "python": [
+        2993,
+        3000,
+        7
+      ],
+      "eigen": [
+        2995,
+        3000,
+        5
+      ],
+      "mismatched": 2
+    }
+  },
+  "adc_sha256": {
+    "main": "d34ddacc6465edcd7a8d0943ab37adf10f22e88e7ad9327dfcba0959bfe6ec5c",
+    "clock": "6f0595cf2787e1daac50f5c4eb9fcddcff1e201b4adf3cdf51be2b7c397f3338",
+    "checks": "e92cc8ce59c4ffc502f5e261efaff3e15ce4d44dd7b4992b73c4d6d513b24003"
+  }
+}

@@ -74,6 +74,10 @@ def injection(gap, ratio, noise, k):
 def trial(model, offset, gap, ratio, noise, k):
     early, (adc, shifts, sizes, clip) = injection(gap, ratio, noise, k)
     fit = model.find(adc, sigma=noise, options=selection)
+    return score_trial(fit, offset, gap, ratio, noise, k, early, shifts, sizes, clip)
+
+
+def score_trial(fit, offset, gap, ratio, noise, k, early, shifts, sizes, clip):
     hits = sorted(zip(fit.times, fit.scales))
     n = len(hits) if fit.converged else 0
     dt = ds = dg = None
@@ -96,7 +100,7 @@ def retry_single(model, adc, sigma, fit):
 # %% holdout
 CHECKS = (("single", 1000), ("5.25", 1000), ("5.50", 1000), ("uniform", 3000))
 
-def check_trial(model, offset, group, k):
+def check_injection(group, k):
     rng = Random(f"check-49217-{group}-{k}")
     ratio = float(group != "single")
     if group == "uniform":
@@ -105,12 +109,21 @@ def check_trial(model, offset, group, k):
         gap = float(group) if ratio else 0.
     noise = 1.65
     adc, t, scales, clip = digitize(34+rng.random(), gap, ratio, noise, False, rng)
+    return gap, noise, adc, t
+
+
+def check_trial(model, offset, group, k):
+    gap, noise, adc, t = check_injection(group, k)
     base = model.find(adc, sigma=noise, options=selection)
     alt = retry_single(model, adc, noise, base)
 
+    return score_check(base, alt, offset, group, k, gap, t)
+
+
+def score_check(base, alt, offset, group, k, gap, t):
     def passed(result):
         n = len(result.times)
-        if not ratio:
+        if group == "single":
             return int(result.converged and n > 1)  # false split
         return int(result.converged and n == 2 and all(
             abs(v-offset-u) <= TOL for v, u in zip(sorted(result.times), t)))
