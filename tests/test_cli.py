@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 
@@ -65,6 +66,37 @@ class CommandLineTests(unittest.TestCase):
         result = self.invoke(path, "--times", "32")
         self.assertAlmostEqual(result["times"][0], 32.3, delta=0.01)
 
+    def test_negative_absolute_time_guesses(self):
+        with (TRACES / "overlap.csv").open(newline="", encoding="utf-8") as source:
+            data = "\n".join(f"{int(row['time']) - 40},{row['value']},{row['sigma']}"
+                             for row in csv.DictReader(source))
+        result = self.invoke("-", "--times", "-12,-6", data=data)
+        self.assertAlmostEqual(result["times"][0], 28.25 - 40, delta=0.01)
+        self.assertAlmostEqual(result["times"][1], 33.65 - 40, delta=0.01)
+
+    def test_invalid_plot_options_even_for_rejected_waveforms(self):
+        with TemporaryDirectory() as folder:
+            dest = Path(folder) / "rejected.svg"
+            for options in (("--sample-period-ns", "-1"), ("--sample-period-ns", "nan"),
+                            ("--window", "30", "10"), ("--window", "150", "180")):
+                with self.subTest(options=options):
+                    self.invoke("--demo", "--peak-cutoff", "700", "--plot", dest,
+                                *options, expected=2)
+            self.assertFalse(dest.exists())
+
+    def test_plot_cannot_overwrite_hardlinked_inputs(self):
+        with TemporaryDirectory() as folder:
+            raw = Path(folder) / "trace.csv"
+            raw.write_bytes((TRACES / "overlap.csv").read_bytes())
+            alias = Path(folder) / "preview.png"
+            try:
+                alias.hardlink_to(raw)
+            except OSError as exc:
+                self.skipTest(f"hard links unavailable: {exc}")
+            # Force a rejected waveform so this check runs before Matplotlib.
+            self.invoke(raw, "--peak-cutoff", "700", "--plot", alias, expected=2)
+            self.assertEqual(raw.read_bytes(), (TRACES / "overlap.csv").read_bytes())
+
     def test_rejections_and_limits(self):
         capped = self.invoke("--demo", "--max-pulses", "1")
         self.assertEqual(len(capped["times"]), 1)
@@ -80,6 +112,7 @@ class CommandLineTests(unittest.TestCase):
                      ("--demo", "--times", "28,34", "--negative"), ("--demo", "--key", "x"),
                      ("--demo", "--times", "28,"), ("--demo", "--dead-time", "-1"),
                      ("--demo", "--sample-period-ns", "1.25"), ("--demo", "--window", "20", "40"),
+                     ("--demo", "--template", ""), ("--demo", "--plot", ""),
                      ("--demo", "--template", ROOT / "examples/fitTemplate.root")):
             with self.subTest(args=args):
                 self.invoke(*args, expected=2)

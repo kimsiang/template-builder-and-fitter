@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left
 import math
 
 from .core import FitResult, TemplateFitter
@@ -42,17 +43,8 @@ def _label_position(curves, xlim, ylim):
     return min(candidates, key=penalty)
 
 
-def plot_fit(fitter: TemplateFitter, waveform: Waveform, result: FitResult, *,
-             ax=None, sample_period_ns: float | None = None, window=None,
-             legend: bool = True, annotate: bool = True):
-    """Draw ADC data, the sum and individual pulses on a common pedestal.
-
-    The input window is always in the original sample coordinates. If supplied,
-    sample_period_ns multiplies both the plotted time and the fitted separation.
-    Returns a Matplotlib Axes. Rendering never changes the fit result.
-    """
-    if not result.converged or len(result.model) != len(waveform.value):
-        raise ValueError("plot_fit requires a successful fit to this waveform")
+def _plot_limits(waveform, sample_period_ns, window):
+    """Check plot options before fitting, even on a waveform the finder rejects."""
     period = 1.0 if sample_period_ns is None else float(sample_period_ns)
     if not math.isfinite(period) or period <= 0:
         raise ValueError("sample period must be positive and finite")
@@ -62,9 +54,57 @@ def plot_fit(fitter: TemplateFitter, waveform: Waveform, result: FitResult, *,
         lo, hi = map(float, window)
     if not (math.isfinite(lo) and math.isfinite(hi) and lo < hi):
         raise ValueError("expected an increasing, finite sample window")
-    samples = [(t*period, y) for t, y in zip(waveform.time, waveform.value) if lo <= t <= hi]
-    if not samples:
+    first = bisect_left(waveform.time, lo)
+    if first == len(waveform.time) or waveform.time[first] > hi:
         raise ValueError("window contains no waveform samples")
+    if not (math.isfinite(lo * period) and math.isfinite(hi * period)
+            and lo * period < hi * period and math.isfinite((hi - lo) * period)):
+        raise ValueError("plot time range exceeds numeric precision")
+    return period, lo, hi
+
+
+def _plot_grid(fitter, times, lo, hi):
+    """Keep sub-sample resolution on sparse traces with long gaps."""
+    def segment(start, end):
+        count = max(1200, math.ceil(min(50000, (end - start) * 28)))
+        return [start + (end - start) * j / count for j in range(count + 1)]
+
+    if (hi - lo) * 28 <= 50000:
+        return segment(lo, hi)
+    # A capped uniform grid could step over an entire pulse. Outside the
+    # template support the model is exactly the common pedestal.
+    grid = {lo, hi}
+    for time in times:
+        start = max(lo, time + fitter.template.t_min)
+        end = min(hi, time + fitter.template.t_max)
+        if start < end:
+            grid.update(segment(start, end))
+            # Roundoff in (time + edge) - time can move an endpoint
+            # just inside support. Anchor the zero signal in adjacent gaps.
+            if lo < start:
+                grid.add(math.nextafter(start, lo))
+            if end < hi:
+                grid.add(math.nextafter(end, hi))
+    return sorted(grid)
+
+
+def plot_fit(fitter: TemplateFitter, waveform: Waveform, result: FitResult, *,
+             ax=None, sample_period_ns: float | None = None, window=None,
+             legend: bool = True, annotate: bool = True):
+    """Draw ADC data, the sum and individual pulses on a common pedestal.
+
+    The input window is always in the original sample coordinates. If supplied,
+    sample_period_ns multiplies both the plotted time and the fitted separation.
+    The dots are the supplied waveform. Curves are predictions from the
+    supplied fitter and parameters, so a different waveform can be overlaid
+    if its sample coordinates share the same origin and units. Returns a
+    Matplotlib Axes. Rendering never changes the fit result.
+    """
+    if (not result.converged or not result.times or result.pedestal is None
+            or len(result.scales) != len(result.times)):
+        raise ValueError("plot_fit requires a successful fit")
+    period, lo, hi = _plot_limits(waveform, sample_period_ns, window)
+    samples = [(t * period, y) for t, y in zip(waveform.time, waveform.value) if lo <= t <= hi]
 
     plt = _pyplot()
     from matplotlib.ticker import AutoMinorLocator, MaxNLocator
@@ -75,8 +115,7 @@ def plot_fit(fitter: TemplateFitter, waveform: Waveform, result: FitResult, *,
 
     # Smooth curves use the same interpolated template as the solver, even
     # between ADC samples. Only the total includes the pedestal exactly once.
-    count = min(50000, max(1200, math.ceil((hi-lo)*28)))
-    grid = [lo + (hi-lo) * j / count for j in range(count + 1)]
+    grid = _plot_grid(fitter, result.times, lo, hi)
     tx = [t * period for t in grid]
     pairs = sorted(zip(result.times, result.scales))
     baseline = result.pedestal
@@ -112,6 +151,9 @@ def plot_fit(fitter: TemplateFitter, waveform: Waveform, result: FitResult, *,
     ax.tick_params(which="minor", length=2.7, width=0.7)
     label = "Time [ns]" if sample_period_ns is not None else "Sample number"
     ax.set_xlabel(label, loc="right", fontsize=11.5, fontweight="bold", color="black")
+    # Large absolute timestamps use a numeric axis offset. Keep it clear
+    # of the right-aligned unit label.
+    ax.xaxis.get_offset_text().set(x=0.0, horizontalalignment="left")
     ax.set_ylabel("ADC counts", loc="top", fontsize=11.5, fontweight="bold", color="black")
 
     if annotate and len(pairs) == 2:
