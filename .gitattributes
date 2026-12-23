@@ -1,0 +1,3 @@
+# Preserve the original source bytes, including on checkouts with autocrlf.
+cpp/original/** -text
+examples/fitTemplate.root binary
