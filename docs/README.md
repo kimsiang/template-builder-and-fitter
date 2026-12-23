@@ -11,7 +11,8 @@ The notebook is the software manual. The PDF and HTML contain the same worked ex
 | 1–7 | Python setup, detector calibration, phase alignment and normalization | [Python quick start](../pulsefit/README.md) |
 | 8–12 | Automatic search, linear least squares, uncertainties, missing samples and real data | [Notebook](../PulseFit-Tutorial.ipynb) |
 | 13–21 | Separation efficiency, false splits and independent retry checks | [Study inputs and results](../study/README.md) |
-| 22–28 | C++ setup, first fit, building a template, using detector data and linking a project | [Read the C++ chapter on GitHub](cpp/README.md) |
+| 22–25 | Matched Python and C++/Eigen efficiencies, retry validation and fitting speed | [Benchmark and event files](../study/README.md) |
+| 26–32 | C++ setup, first fit, building a template, using detector data and linking a project | [Read the C++ chapter on GitHub](cpp/README.md) |
 
 ## Run the notebook
 

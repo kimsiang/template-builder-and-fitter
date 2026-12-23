@@ -61,7 +61,11 @@ With a multi-configuration generator, look in `build/first/Release/` for the exe
 
 Run `python3 -m unittest discover` for Python. For C++, run `ctest -C Release --output-on-failure` in `build/first/`. The [C++ validation guide](cpp/README.md#validation) also covers template exchange between languages.
 
-The [manual](docs/README.md) reports separation efficiency under simulated conditions. The independent retry study uses a Python-only option. Its results do not guarantee detector performance or C++ search efficiency.
+### Python and C++ with Eigen
+
+Both finders separated **3,460 of 3,500** equal-amplitude simulated pairs above 5 ns at 1.65 ADC noise. On the full grid, 19 of 50,700 pairs passed in only one implementation. The C++/Eigen build ran **149.7× faster** on the pair workload in the single-worker timing test. This ratio depends on hardware and workload.
+
+See the [paired comparison](study/README.md#python-and-c-with-eigen) for the settings, timing data and independent retry check. The [manual](docs/README.md) distinguishes simulated efficiency from detector performance.
 
 ## Provenance
 

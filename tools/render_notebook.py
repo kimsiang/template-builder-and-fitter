@@ -130,7 +130,8 @@ def document(path):
     for number, cells in pages.items():
         section = cells[0]["metadata"].get("section") or f"Page {number}"
         name = escape(section)
-        language = "C++" if cells[0]["metadata"].get("language") == "cpp" else "PYTHON"
+        language = {"cpp": "C++", "compare": "PYTHON &amp; C++"}.get(
+            cells[0]["metadata"].get("language"), "PYTHON")
         links.append(f'<li><a href="#page-{number}">{name}</a></li>')
         compact = any(c["metadata"].get("compact") for c in cells)
         note = "Utility code is available in the notebook and HTML." if compact else escape(path.name)

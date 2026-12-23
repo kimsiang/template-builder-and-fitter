@@ -94,7 +94,7 @@ Create one fitter per worker. The fitter caches the most recent covariance and r
 
 ## Validation
 
-The default tests use C++ and CTest. The [first-run test](tests/test_first_run.cmake) generates a new dataset, builds a template and checks one isolated pulse and an independent pair. The [seeded comparison](tests/test_regression.cpp) checks fitted values, the covariance matrix and residuals against [fixed historical results](../data/reference/README.md) for four waveforms. Those fits use known starting times. The [pileup study](../PulseFit-Tutorial.ipynb) measures automatic search efficiency in Python separately. The optional single-pulse retry in that study is a Python feature.
+The default tests use C++ and CTest. The [first-run test](tests/test_first_run.cmake) generates a new dataset, builds a template and checks one isolated pulse and an independent pair. The [seeded comparison](tests/test_regression.cpp) checks fitted values, the covariance matrix and residuals against [fixed historical results](../data/reference/README.md) for four waveforms. Those fits use known starting times. The [paired study](../study/README.md) runs the C++/Eigen automatic finder on the same inputs as Python. Its optional validation uses `retrySingle` on the accepted fit with the same trace, finder options and scalar noise. The function returns true only when it replaces the original single and fitter diagnostics with an accepted pair.
 
 For additional command-line and template exchange checks, enable Python 3.10+ explicitly. These tests use only its standard library. Each fitter reads the other builder's template and processes the same held-out pair.
 
@@ -105,6 +105,15 @@ cmake --build build/interop --parallel 4
 ```
 
 ## Compare fit speed
+
+For the Python versus C++ study use the [paired replay and timing commands](../study/README.md#repeat-the-c-comparison). This requires a Release build with Eigen. The executable accepts one record per line containing a positive noise standard deviation and 128 space-separated ADC values. It receives no timing seeds or injected multiplicity. To repeat the optional retry on a trace from C++ code, use the same configuration for both calls.
+
+```cpp
+auto fit = pulsefit::findPulses(fitter, trace, cuts, sigma);
+bool replaced = pulsefit::retrySingle(fitter, trace, fit, cuts, sigma, 5.0);
+```
+
+### C++ with and without Eigen
 
 With both Release builds above, run the following from the repository root.
 
