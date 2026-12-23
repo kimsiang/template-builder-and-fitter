@@ -121,6 +121,10 @@ class FinderTests(unittest.TestCase):
             options.max_pulses = 2
 
     def test_invalid_data(self):
+        with self.assertRaises(ValueError):
+            self.fitter.find([], sigma=-1)
+        with self.assertRaises(ValueError):
+            self.fitter.find(self.single, sigma=[1])
         for sigma in (0, [1], [nan] + [1] * (len(self.single) - 1)):
             with self.assertRaises(ValueError):
                 self.fitter.find(self.single, sigma=sigma)

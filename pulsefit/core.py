@@ -78,18 +78,23 @@ def _samples(values, name="trace"):
     return result
 
 
-def _scalar_or_list(value, name, count=1):
+def _scalar_or_list(value, name):
     try:
         iterator = iter(value)
     except TypeError:
-        return _samples([value], name) * count
+        return _samples([value], name)[0]
     if isinstance(value, (str, bytes)):
         raise ValueError(f"{name} must be numeric")
     return _samples(iterator, name)
 
 
 def _sigmas(sigma, n):
-    errors = _scalar_or_list(sigma, "sigma", n)
+    errors = _scalar_or_list(sigma, "sigma")
+    if isinstance(errors, float):
+        # Validate before broadcasting, even for an empty trace.
+        if errors <= 0:
+            raise ValueError("sigma must be positive")
+        return [errors] * n
     if len(errors) != n or any(s <= 0 for s in errors):
         raise ValueError("provide a positive sigma or one positive sigma per sample")
     return errors
@@ -136,14 +141,44 @@ class TemplateFitter:
 
     def __init__(self, template: Template | None = None, *,
                  accuracy: float = 1e-4, max_iterations: int = 200):
+        self.accuracy = accuracy
+        self.max_iterations = max_iterations
+        self.template = template
+
+    @property
+    def template(self) -> Template:
+        """Active pulse shape. Assign a Template to update all interpolation tables."""
+        return self._template
+
+    @template.setter
+    def template(self, template: Template | None):
         if template is not None and not isinstance(template, Template):
             raise TypeError("pass a Template or use TemplateFitter.from_file(path)")
-        self.accuracy = float(accuracy)
-        if not isfinite(self.accuracy) or self.accuracy <= 0:
-            raise ValueError("accuracy must be positive and finite")
-        self.max_iterations = _iterations(max_iterations)
         shape = _default_shape() if template is None else _prepare(template)
-        self.template, self._density, self._d1, self._d2 = shape
+        self._template, self._density, self._d1, self._d2 = shape
+
+    @property
+    def accuracy(self) -> float:
+        return self._accuracy
+
+    @accuracy.setter
+    def accuracy(self, value: float):
+        message = "accuracy must be positive and finite"
+        try:
+            accuracy = float(value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(message) from exc
+        if isinstance(value, bool) or not isfinite(accuracy) or accuracy <= 0:
+            raise ValueError(message)
+        self._accuracy = accuracy
+
+    @property
+    def max_iterations(self) -> int:
+        return self._max_iterations
+
+    @max_iterations.setter
+    def max_iterations(self, value: int):
+        self._max_iterations = _iterations(value)
 
     @classmethod
     def from_file(cls, path, *, key="masterSpline", points=50000, **kwargs):
@@ -151,7 +186,7 @@ class TemplateFitter:
         return cls(load_template(path, key=key, points=points), **kwargs)
 
     def _sample(self, t):
-        shape = self.template
+        shape = self._template
         if not shape.t_min < t < shape.t_max:
             return 0.0, 0.0, 0.0
         pos = (t - shape.t_min) * self._density
@@ -185,6 +220,8 @@ class TemplateFitter:
         """
         data = _samples(trace)
         times = _scalar_or_list(guesses, "guesses")
+        if isinstance(times, float):
+            times = [times]
         n, k = len(data), len(times)
         ndof = n - 2*k - 1
         if not k or ndof <= 0:

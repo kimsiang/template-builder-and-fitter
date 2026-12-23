@@ -20,6 +20,25 @@ class SolverTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.fitter.evaluate(math.nan)
 
+    def test_reconfigure_fitter(self):
+        # Changing grid size or bounds must refresh both derivative tables.
+        fitter = TemplateFitter()
+        fitter.template = self.fitter.template
+        self.assertEqual(fitter.evaluate(0), 4)
+        expected = self.fitter.fit(self.adc, 2)
+        self.assertEqual(fitter.fit(self.adc, 2), expected)
+        with self.assertRaises(TypeError):
+            fitter.template = self.adc
+        for invalid in (True, None, 10**400, 0, math.inf):
+            with self.assertRaises(ValueError):
+                fitter.accuracy = invalid
+        for invalid in (-1, 0.5, True):
+            with self.assertRaises(ValueError):
+                fitter.max_iterations = invalid
+        self.assertEqual(fitter.fit(self.adc, 2), expected)
+        fitter.max_iterations = 0
+        self.assertEqual(fitter.fit(self.adc, 2).status, "iteration_limit")
+
     def test_closed_form(self):
         # The perturbation is orthogonal to the constant, linear and quadratic terms.
         result = self.fitter.fit(self.adc, 2, sigma=2)
