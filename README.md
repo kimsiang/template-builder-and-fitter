@@ -1,65 +1,66 @@
 # PulseFit · Template builder and fitter
 
-Build pulse templates from isolated ADC traces, fit overlapping signals and measure pileup separation efficiency. The Python and C++ implementations run independently and exchange templates through CSV files.
+Build a channel template from isolated ADC waveforms, then use it to measure the times and signed scales of overlapping pulses. Python and C++ work independently and exchange templates through CSV. Neither requires an event-processing framework or ROOT.
 
-**[Jupyter manual](PulseFit-Tutorial.ipynb)** · [Offline HTML](docs/PulseFit-Tutorial.html) · [Print PDF](docs/PulseFit-Tutorial.pdf) · [C++ build guide](cpp/README.md)
+## Start here
 
-| Task | Entry point | Requirements |
+| I want to… | Open | What I need |
 |---|---|---|
-| Build templates and fit waveforms in Python | [Python package](pulsefit/) | Python 3.10+ standard library |
-| Build templates and fit waveforms in C++ | [Library and commands](cpp/) | C++17 standard library and CMake 3.16+ to build |
-| Compare both fitters | [Input traces](data/traces/) and [reference results](data/reference/) | Either implementation |
-| Explore pileup separation | [Executed notebook](PulseFit-Tutorial.ipynb) and [simulation data](study/) | Python with notebook extras to rerun |
+| Build and fit my first pulses in C++ | **[First steps with C++](docs/cpp/README.md)** | C++17 compiler and CMake 3.16+ |
+| Fit a waveform in Python | **[Python quick start](pulsefit/README.md)** | Python 3.10+ |
+| Understand the fits and the pileup study | **[Jupyter manual](PulseFit-Tutorial.ipynb)** · [PDF](docs/PulseFit-Tutorial.pdf) · [Offline HTML](docs/PulseFit-Tutorial.html) | Download the PDF or HTML to read offline |
+| Link the fitter to a C++ analysis | [Library guide](cpp/README.md#use-the-library) · [Example project](cpp/examples/) | CMake and the installed PulseFit library |
 
-## Fit the same pair in either language
+![Two fitted downward pulses, the ADC samples and normalized residuals](docs/figures/cpp-pair.png)
 
-From the repository root, use the [overlapping trace](data/traces/overlap.csv) and two initial time estimates. Both fits should return times near 28.2522 and 33.6430 samples.
+*The [C++ tutorial](docs/cpp/README.md) builds a template from 200 simulated single pulses. Applied to an independent pair, the fit recovers a separation of 5.21 samples for an injected 5.20. Blue and brown show the individual pulses on a shared baseline.*
+
+## Compare Python and C++ on the same trace
+
+Clone the project or download and extract the ZIP. Run the examples from the folder containing `cpp/` and `data/`.
+
+```sh
+git clone https://github.com/kimsiang/template-builder-and-fitter.git
+cd template-builder-and-fitter
+```
+
+Both examples below use the supplied [upward-pulse trace](data/traces/overlap.csv) and [reference template](data/templates/masterSpline.csv). Expect `converged` to be true and times near **28.2522** and **33.6430** samples. Add `--times 28,34` to supply initial guesses.
 
 ### Python
 
 ```sh
-python3 -m pulsefit data/traces/overlap.csv --times 28,34
+python3 -m pulsefit data/traces/overlap.csv
 ```
 
 ### C++
 
 ```sh
-cmake -S cpp -B build/standalone -DCMAKE_BUILD_TYPE=Release
-cmake --build build/standalone --parallel
-./build/standalone/pulsefit-cpp --template data/templates/masterSpline.csv --times 28,34 data/traces/overlap.csv
+cmake -S cpp -B build/first -DCMAKE_BUILD_TYPE=Release
+cmake --build build/first --config Release --parallel 4
+./build/first/pulsefit-cpp --template data/templates/masterSpline.csv \
+  data/traces/overlap.csv
 ```
 
-To use [Eigen for vectorized waveform arithmetic](cpp/README.md#optional-eigen-support), add `-DPULSEFIT_USE_EIGEN=ON` when configuring the C++ build. The default build uses the standard library. Both builds read the same templates and return the same result format.
+With a multi-configuration generator, look in `build/first/Release/` for the executable. [Eigen acceleration](cpp/README.md#optional-eigen-support) is optional.
 
-Omit `--times` to search automatically. To train a new template from isolated pulses, see the [notebook](PulseFit-Tutorial.ipynb) or [C++ builder example](cpp/README.md#build-a-template-and-fit-a-trace).
+## Repository map
 
-## Notebook and Monte Carlo study
+| Location | Contents |
+|---|---|
+| [cpp/](cpp/) | C++ library, commands, examples, tests and benchmarks |
+| [pulsefit/](pulsefit/) | Python package and command implementations |
+| [examples/](examples/) · [tests/](tests/) | Python examples and test suite |
+| [data/](data/) | Shared calibration, original [ROOT file](data/templates/fitTemplate.root), synthetic inputs and fixed reference fits |
+| [study/](study/) | Python Monte Carlo study, event tables and [efficiency results](study/efficiency.csv) |
+| [docs/](docs/) · [tools/](tools/) | Manual, C++ walkthrough, figures and reproducible export scripts |
 
-The executed notebook is the software manual. It builds a calibration, fits independent traces and analyzes [simulated events](study/trials.csv.gz). The [efficiency table](study/efficiency.csv) gives counts and uncertainties for each setting. The HTML and PDF are renders of that notebook.
+**Updating an existing checkout?** The [path migration table](data/README.md#update-older-scripts) maps the old calibration, trace and reference paths to `data/`. The Python import and `pip install .` still work from the repository root.
 
-```sh
-python3 -m pip install '.[notebook]'
-python3 -m jupyterlab PulseFit-Tutorial.ipynb
-```
+## Validation
 
-## Shared calibration
+Run `python3 -m unittest discover` for Python. For C++, run `ctest -C Release --output-on-failure` in `build/first/`. The [C++ validation guide](cpp/README.md#validation) also covers template exchange between languages.
 
-Both implementations use [the 1,000 exported spline knots](data/templates/masterSpline.csv) and evaluate a 50,000-point grid. [fitTemplate.root](data/templates/fitTemplate.root) is the original calibration, retained for reproducibility. Neither builder nor fitter requires the binary file or a ROOT installation.
-
-To convert another `TSpline3` object, optionally install the Python file reader and export the stored coefficients once.
-
-```sh
-python3 -m pip install '.[root]'
-python3 -m tools.export_spline input.root calibration.csv --key masterSpline
-```
-
-Python can also read the file directly with the same optional `uproot` package. C++ reads the portable CSV.
-
-## Development
-
-- Run `python3 -m unittest discover` for Python, or `(cd build/standalone && ctest --output-on-failure)` for C++. The [build guide](cpp/README.md#validation) covers cross-language checks.
-- Run `python3 tools/single_file.py` to export a self-contained `dist/pulsefit.py` with the reference spline.
-- To render the notebook, install the `render` extra, Pandoc and Chromium, then run `python3 tools/render_notebook.py`.
+The [manual](docs/README.md) reports separation efficiency under simulated conditions. The independent retry study uses a Python-only option. Its results do not guarantee detector performance or C++ search efficiency.
 
 ## Provenance
 
