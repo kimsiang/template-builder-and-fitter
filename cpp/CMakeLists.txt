@@ -11,6 +11,7 @@ option(PULSEFIT_BUILD_CLI "Build the two command-line programs" ${standalone})
 option(PULSEFIT_BUILD_EXAMPLE "Build the in-memory fitting example" ${standalone})
 option(PULSEFIT_BUILD_TESTS "Build C++ tests" ${standalone})
 option(PULSEFIT_PYTHON_TESTS "Also run cross-language checks with Python 3.10+" OFF)
+option(PULSEFIT_USE_EIGEN "Vectorize fitter waveform arithmetic with Eigen headers" OFF)
 
 add_library(PulseFit STATIC src/TemplateFitter.cpp src/PulseFinder.cpp
                            src/TemplateBuilder.cpp src/TemplateIO.cpp)
@@ -20,6 +21,27 @@ set_target_properties(PulseFit PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(PulseFit PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+
+if(PULSEFIT_USE_EIGEN)
+    # Eigen is header-only and confined to the fitter implementation. Do not
+    # export an Eigen target or an include path to installed library consumers.
+    if(NOT EIGEN3_INCLUDE_DIR AND NOT TARGET Eigen3::Eigen)
+        find_package(Eigen3 QUIET CONFIG)
+    endif()
+    if(TARGET Eigen3::Eigen AND NOT EIGEN3_INCLUDE_DIR)
+        target_link_libraries(PulseFit PRIVATE "$<BUILD_INTERFACE:Eigen3::Eigen>")
+    else()
+        find_path(EIGEN3_INCLUDE_DIR Eigen/Core PATH_SUFFIXES eigen3)
+        if(NOT EXISTS "${EIGEN3_INCLUDE_DIR}/Eigen/Core")
+            message(FATAL_ERROR "PULSEFIT_USE_EIGEN=ON requires Eigen headers. Install Eigen or set EIGEN3_INCLUDE_DIR to the directory containing Eigen/Core.")
+        endif()
+        target_include_directories(PulseFit SYSTEM PRIVATE "${EIGEN3_INCLUDE_DIR}")
+    endif()
+    target_compile_definitions(PulseFit PRIVATE PULSEFIT_USE_EIGEN=1)
+    message(STATUS "PulseFit waveform arithmetic: Eigen")
+else()
+    message(STATUS "PulseFit waveform arithmetic: standard C++")
+endif()
 
 if(PULSEFIT_BUILD_CLI)
     add_executable(pulsefit-cpp cli/main.cpp)

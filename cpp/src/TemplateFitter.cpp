@@ -7,6 +7,10 @@
 #include <numeric>
 #include <utility>
 
+#ifdef PULSEFIT_USE_EIGEN
+#include <Eigen/Core>
+#endif
+
 namespace pulsefit {
 namespace {
 using Vector = std::vector<double>;
@@ -16,9 +20,38 @@ bool finite(const Vector& v) {
     return std::all_of(v.begin(), v.end(), [](double x) { return std::isfinite(x); });
 }
 
+#ifdef PULSEFIT_USE_EIGEN
+// Map one contiguous waveform at a time. The public API owns std::vectors
+// with no special alignment requirement.
+Eigen::Map<const Eigen::VectorXd> samples(const Vector& v) {
+    return Eigen::Map<const Eigen::VectorXd>(v.data(), static_cast<Eigen::Index>(v.size()));
+}
+
+double dot(const Vector& x, const Vector& y) {
+    return samples(x).dot(samples(y));
+}
+
+void predict(const Matrix& t, const Vector& b, const Vector& y, Vector& model, Vector& residual) {
+    const auto n = static_cast<Eigen::Index>(y.size());
+    Eigen::Map<Eigen::VectorXd> fitted(model.data(), n), pulls(residual.data(), n);
+    fitted = b[0] * samples(t[0]);
+    for (std::size_t i = 1; i < t.size(); ++i) fitted += b[i] * samples(t[i]);
+    pulls = samples(y) - fitted;
+}
+#else
 double dot(const Vector& x, const Vector& y) {
     return std::inner_product(x.begin(), x.end(), y.begin(), 0.0);
 }
+
+void predict(const Matrix& t, const Vector& b, const Vector& y, Vector& model, Vector& residual) {
+    for (std::size_t j = 0; j < y.size(); ++j) {
+        double value = 0;
+        for (std::size_t i = 0; i < t.size(); ++i) value += t[i][j] * b[i];
+        model[j] = value;
+        residual[j] = y[j] - value;
+    }
+}
+#endif
 
 Vector differentiate(const Vector& y, double step) {
     Vector dy(y.size());
@@ -260,12 +293,7 @@ TemplateFitter::Output TemplateFitter::solve(const Vector& trace, const Vector& 
                 linear[i][j] = linear[j][i] = dot(t[i], t[j]);
         }
         if (!linearSolve(linear, b)) return failure("singular_linear_system");
-        for (std::size_t j = 0; j < n; ++j) {
-            double model = 0;
-            for (std::size_t i = 0; i <= k; ++i) model += t[i][j] * b[i];
-            out.model[j] = model;
-            residual[j] = y[j] - model;
-        }
+        predict(t, b, y, out.model, residual);
         if (!finite(residual)) return failure("nonfinite_fit");
         if (out.iterations > maxIterations_) {
             out.status = "iteration_limit";
