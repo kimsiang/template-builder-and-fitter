@@ -18,8 +18,8 @@ void require(bool ok, const std::string& what) {
 }
 
 void compare(TemplateFitter& fitter, const std::string& root, const std::string& label) {
-    std::ifstream ref(root + "/tests/reference/" + label + ".txt");
-    std::ifstream csv(root + "/examples/traces/" + label + ".csv");
+    std::ifstream ref(root + "/data/reference/" + label + ".txt");
+    std::ifstream csv(root + "/data/traces/" + label + ".csv");
     std::size_t k = 0, n = 0;
     ref >> k >> n;
     require(ref && csv && k > 0 && n > 2 * k + 1, "missing/invalid fixture " + label);
@@ -68,7 +68,7 @@ void compare(TemplateFitter& fitter, const std::string& root, const std::string&
 int main(int argc, char** argv) try {
     if (argc != 2) throw std::invalid_argument("pass project root");
     const std::string root(argv[1]);
-    const auto t = pulsefit::loadTemplate(root + "/pulsefit/data/masterSpline.csv");
+    const auto t = pulsefit::loadTemplate(root + "/data/templates/masterSpline.csv");
     TemplateFitter fitter(t.values, t.tMin, t.tMax);
     for (const auto* label : {"positive", "negative", "gapped", "overlap"})
         compare(fitter, root, label);

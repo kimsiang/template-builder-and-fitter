@@ -10,12 +10,12 @@ Use CMake 3.16+ and a C++17 compiler with filesystem support. Run these commands
 cmake -S cpp -B build/standalone -DCMAKE_BUILD_TYPE=Release
 cmake --build build/standalone --parallel
 (cd build/standalone && ctest --output-on-failure)
-./build/standalone/pulsefit-cpp --template pulsefit/data/masterSpline.csv examples/traces/overlap.csv
+./build/standalone/pulsefit-cpp --template data/templates/masterSpline.csv data/traces/overlap.csv
 ```
 
 With a multi-configuration generator, build with `--config Release`, use `ctest -C Release` and look for the executables under `Release/`. The `-cpp` suffix keeps these commands distinct from the installed Python commands.
 
-The [portable calibration](../pulsefit/data/masterSpline.csv) contains cubic coefficients, with one row per knot. Its location lets the Python wheel include the same file. C++ reads the CSV directly. If you copy only `cpp/`, the library, commands and self-contained tests still build. Supply your own template and traces or copy the shared example data separately.
+The [portable calibration](../data/templates/masterSpline.csv) contains cubic coefficients, with one row per knot. Its location lets the Python wheel include the same file. C++ reads the CSV directly. If you copy only `cpp/`, the library, commands and self-contained tests still build. Supply your own template and traces or copy the shared example data separately.
 
 ## Optional Eigen support
 
@@ -47,7 +47,7 @@ The builder writes a positive, peak-aligned template with unit area in sample co
 
 The finder fits a common pedestal, signed scales and times. Set `--peak-cutoff` in **absolute ADC counts** for the chosen polarity and baseline. The example thresholds are specific to the demonstration traces. A negative pulse has a negative fitted scale. Inspect `converged` and `status` before reading results. With `--diagnostics`, JSON includes model samples, weighted residuals and the covariance ordered by times, scales and pedestal.
 
-To fit a known multiplicity, pass `--times 28,34` in the input time coordinates. This bypasses the automatic search and permits missing samples. For instance, the [gapped waveform](../examples/traces/gapped.csv) uses `--times 32`. Use `--help` on either program for all options.
+To fit a known multiplicity, pass `--times 28,34` in the input time coordinates. This bypasses the automatic search and permits missing samples. For instance, the [gapped waveform](../data/traces/gapped.csv) uses `--times 32`. Use `--help` on either program for all options.
 
 ## Use the library
 
@@ -82,7 +82,7 @@ Create one fitter per worker. The fitter caches the most recent covariance and r
 
 ## Validation
 
-The default tests run in C++ alone. The [seeded comparison](tests/test_regression.cpp) checks fitted values, the covariance matrix and residuals against [fixed historical results](../tests/reference/README.md) for four waveforms. Those fits use known starting times. The [pileup study](../PulseFit-Tutorial.ipynb) measures automatic search efficiency in Python separately. The optional single-pulse retry in that study is a Python feature.
+The default tests run in C++ alone. The [seeded comparison](tests/test_regression.cpp) checks fitted values, the covariance matrix and residuals against [fixed historical results](../data/reference/README.md) for four waveforms. Those fits use known starting times. The [pileup study](../PulseFit-Tutorial.ipynb) measures automatic search efficiency in Python separately. The optional single-pulse retry in that study is a Python feature.
 
 For additional command-line and template exchange checks, enable Python 3.10+ explicitly. These tests use only its standard library. Each fitter reads the other builder's template and processes the same held-out pair.
 
@@ -104,4 +104,4 @@ python3 cpp/benchmarks/compare.py build/standalone/fit_benchmark build/eigen/fit
 
 The [C++ benchmark](benchmarks/fit.cpp) pre-generates 64 synthetic traces per case, each with 128 samples and a different arrival phase. It checks recovery before timing. It measures seeded fits for one, two and four pulses and an automatic search on the same two-pulse traces. File input, pulse generation and initialization are outside the timed loop.
 
-The [comparison script](benchmarks/compare.py) alternates build order for eight rounds of 8,192 traces per case, checks result checksums and reports median nanoseconds per trace. The speedup is standard time divided by Eigen time. Values above 1 favor Eigen. Use `--rounds` and `--traces` to change the run length. To measure one executable without Python, run `./build/eigen/fit_benchmark pulsefit/data/masterSpline.csv 8192`.
+The [comparison script](benchmarks/compare.py) alternates build order for eight rounds of 8,192 traces per case, checks result checksums and reports median nanoseconds per trace. The speedup is standard time divided by Eigen time. Values above 1 favor Eigen. Use `--rounds` and `--traces` to change the run length. To measure one executable without Python, run `./build/eigen/fit_benchmark data/templates/masterSpline.csv 8192`.

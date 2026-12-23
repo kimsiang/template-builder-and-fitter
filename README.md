@@ -8,17 +8,17 @@ Build pulse templates from isolated ADC traces, fit overlapping signals and meas
 |---|---|---|
 | Build templates and fit waveforms in Python | [Python package](pulsefit/) | Python 3.10+ standard library |
 | Build templates and fit waveforms in C++ | [Library and commands](cpp/) | C++17 standard library and CMake 3.16+ to build |
-| Compare both fitters | [Input traces](examples/traces/) and [reference results](tests/reference/) | Either implementation |
+| Compare both fitters | [Input traces](data/traces/) and [reference results](data/reference/) | Either implementation |
 | Explore pileup separation | [Executed notebook](PulseFit-Tutorial.ipynb) and [simulation data](study/) | Python with notebook extras to rerun |
 
 ## Fit the same pair in either language
 
-From the repository root, use the [overlapping trace](examples/traces/overlap.csv) and two initial time estimates. Both fits should return times near 28.2522 and 33.6430 samples.
+From the repository root, use the [overlapping trace](data/traces/overlap.csv) and two initial time estimates. Both fits should return times near 28.2522 and 33.6430 samples.
 
 ### Python
 
 ```sh
-python3 -m pulsefit examples/traces/overlap.csv --times 28,34
+python3 -m pulsefit data/traces/overlap.csv --times 28,34
 ```
 
 ### C++
@@ -26,7 +26,7 @@ python3 -m pulsefit examples/traces/overlap.csv --times 28,34
 ```sh
 cmake -S cpp -B build/standalone -DCMAKE_BUILD_TYPE=Release
 cmake --build build/standalone --parallel
-./build/standalone/pulsefit-cpp --template pulsefit/data/masterSpline.csv --times 28,34 examples/traces/overlap.csv
+./build/standalone/pulsefit-cpp --template data/templates/masterSpline.csv --times 28,34 data/traces/overlap.csv
 ```
 
 To use [Eigen for vectorized waveform arithmetic](cpp/README.md#optional-eigen-support), add `-DPULSEFIT_USE_EIGEN=ON` when configuring the C++ build. The default build uses the standard library. Both builds read the same templates and return the same result format.
@@ -44,7 +44,7 @@ python3 -m jupyterlab PulseFit-Tutorial.ipynb
 
 ## Shared calibration
 
-Both implementations use [the 1,000 exported spline knots](pulsefit/data/masterSpline.csv) and evaluate a 50,000-point grid. [fitTemplate.root](examples/fitTemplate.root) is the original calibration, retained for reproducibility. Neither builder nor fitter requires the binary file or a ROOT installation.
+Both implementations use [the 1,000 exported spline knots](data/templates/masterSpline.csv) and evaluate a 50,000-point grid. [fitTemplate.root](data/templates/fitTemplate.root) is the original calibration, retained for reproducibility. Neither builder nor fitter requires the binary file or a ROOT installation.
 
 To convert another `TSpline3` object, optionally install the Python file reader and export the stored coefficients once.
 

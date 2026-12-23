@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from pulsefit.templates import Template, load_template
 
-ROOT_FILE = Path(__file__).resolve().parents[1] / "examples" / "fitTemplate.root"
+ROOT_FILE = Path(__file__).resolve().parents[1] / "data" / "templates" / "fitTemplate.root"
 
 
 class TemplateTests(unittest.TestCase):

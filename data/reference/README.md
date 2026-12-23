@@ -8,7 +8,7 @@ Python also reconstructs the expected model from the original residuals.
 Automatic pulse selection is outside this comparison.
 
 The [C++ tests](../../cpp/README.md#validation) and the Python tests use the
-[same portable calibration](../../pulsefit/data/masterSpline.csv) and the
+[same portable calibration](../../data/templates/masterSpline.csv) and the
 reference numbers recorded before the standalone rewrite. Neither test
 suite needs the original software or a ROOT installation.
 Run the Python checks from the repository root using Python 3.10 or later.
@@ -25,7 +25,7 @@ fit results stay fixed as independent test data.
 
 ## Synthetic traces
 
-Each file in `examples/traces` has columns `time,value,sigma`, in samples,
+Each file in `data/traces` has columns `time,value,sigma`, in samples,
 ADC counts and ADC counts respectively. The injected time shifts the template
 origin. Scale multiplies the full template without peak normalization.
 

@@ -8,9 +8,9 @@ import sys
 
 exe = Path(sys.argv[1]).resolve()
 base = Path(__file__).resolve().parents[2]
-template = base / "pulsefit/data/masterSpline.csv"
-root = base / "examples/fitTemplate.root"
-traces = base / "examples/traces"
+template = base / "data/templates/masterSpline.csv"
+root = base / "data/templates/fitTemplate.root"
+traces = base / "data/traces"
 
 
 def run(*args, shape=template, code=0, stdin=""):

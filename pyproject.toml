@@ -21,8 +21,9 @@ pulsefit = "pulsefit.cli:main"
 templateBuilder = "pulsefit.builder_cli:builder_main"
 
 [tool.setuptools]
-packages = ["pulsefit"]
+packages = ["pulsefit", "pulsefit.data"]
+package-dir = {"pulsefit.data" = "data/templates"}
 include-package-data = false
 
 [tool.setuptools.package-data]
-pulsefit = ["data/masterSpline.csv"]
+"pulsefit.data" = ["masterSpline.csv"]

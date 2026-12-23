@@ -8,8 +8,8 @@ from pathlib import Path
 import random
 
 
-EXAMPLES = Path(__file__).resolve().parent
-SPLINE = EXAMPLES.parent / "pulsefit" / "data" / "masterSpline.csv"
+DATA = Path(__file__).resolve().parents[1] / "data"
+SPLINE = DATA / "templates" / "masterSpline.csv"
 
 # Gaussian RNG seed, pedestal, noise cycle, (time, signed scale) pairs, omitted samples.
 CASES = {
@@ -57,8 +57,8 @@ def generate_csv(shape, seed, pedestal, noise, pulses, omitted):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=EXAMPLES / "traces",
-                        help="Directory of waveform CSV files (default examples/traces)")
+    parser.add_argument("--output", type=Path, default=DATA / "traces",
+                        help="Directory of waveform CSV files (default data/traces)")
     parser.add_argument("--check", action="store_true",
                         help="Compare with existing traces without writing")
     args = parser.parse_args()

@@ -1,2 +1,2 @@
-examples/fitTemplate.root binary
-pulsefit/data/masterSpline.csv text eol=lf
+data/templates/fitTemplate.root binary
+data/templates/masterSpline.csv text eol=lf

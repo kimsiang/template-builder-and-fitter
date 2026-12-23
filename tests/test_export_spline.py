@@ -7,7 +7,7 @@ import unittest
 from tools.export_spline import export_spline
 
 REPO = Path(__file__).resolve().parents[1]
-SOURCE = REPO / "examples/fitTemplate.root"
+SOURCE = REPO / "data/templates/fitTemplate.root"
 
 
 class SplineExportTests(unittest.TestCase):
@@ -26,7 +26,7 @@ class SplineExportTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             out = Path(tmp) / "master.csv"
             self.assertEqual(export_spline(SOURCE, out), 1000)
-            expected = (REPO / "pulsefit/data/masterSpline.csv").read_bytes()
+            expected = (REPO / "data/templates/masterSpline.csv").read_bytes()
             self.assertEqual(out.read_bytes(), expected)
             with self.assertRaises(FileExistsError):
                 export_spline(SOURCE, out)

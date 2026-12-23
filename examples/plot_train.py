@@ -1,6 +1,6 @@
 """Simulate and jointly fit a pulse train, then compare the first and last pulses.
 
-Run from the package root with python3 -m examples.plot_train docs/train.svg.
+Run from the package root with python3 -m examples.plot_train docs/figures/train.svg.
 Only the drawing step requires Matplotlib.
 """
 

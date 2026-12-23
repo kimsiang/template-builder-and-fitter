@@ -39,7 +39,7 @@ def _open_default():
 ''']
     for name in ("_validation", "templates", "_linear", "core", "finder", "retry", "waveforms", "builder", "builder_cli", "plotting", "cli", "__init__"):
         pieces.append(flatten(PACKAGE / f"{name}.py"))
-    csv_data = (PACKAGE / "data/masterSpline.csv").read_text(encoding="ascii")
+    csv_data = (PACKAGE.parent / "data/templates/masterSpline.csv").read_text(encoding="ascii")
     pieces.append('# Original 1,000 TSpline3 knots and coefficients (x,y,b,c,d).\n'
                   + '_MASTER_CSV = """' + csv_data + '"""')
     pieces.append(flatten(PACKAGE / "__main__.py"))

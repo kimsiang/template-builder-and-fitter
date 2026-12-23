@@ -8,7 +8,7 @@ import unittest
 from pulsefit import FinderOptions, TemplateFitter, Waveform, demo_trace, read_waveform
 
 
-TRACES = Path(__file__).resolve().parents[1] / "examples" / "traces"
+TRACES = Path(__file__).resolve().parents[1] / "data" / "traces"
 
 
 class WaveformTests(unittest.TestCase):

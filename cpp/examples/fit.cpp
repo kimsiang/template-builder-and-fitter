@@ -8,7 +8,7 @@
 #include <vector>
 
 int main(int argc, char** argv) try {
-    const auto shape = pulsefit::loadTemplate(argc > 1 ? argv[1] : "pulsefit/data/masterSpline.csv");
+    const auto shape = pulsefit::loadTemplate(argc > 1 ? argv[1] : "data/templates/masterSpline.csv");
     pulsefit::TemplateFitter fitter(shape.values, shape.tMin, shape.tMax);
 
     // Replace this synthetic waveform with ADC samples from your DAQ.

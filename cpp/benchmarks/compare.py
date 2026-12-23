@@ -28,7 +28,7 @@ def main():
     parser.add_argument("standard", type=Path, help="standard fit_benchmark executable")
     parser.add_argument("eigen", type=Path, help="Eigen fit_benchmark executable")
     parser.add_argument("--template", type=Path, default=Path(__file__).resolve().parents[2]
-                        / "pulsefit/data/masterSpline.csv")
+                        / "data/templates/masterSpline.csv")
     parser.add_argument("--traces", type=int, default=8192, help="traces per case per round")
     parser.add_argument("--rounds", type=int, default=8, help="paired rounds, alternating order")
     args = parser.parse_args()

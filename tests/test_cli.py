@@ -10,7 +10,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TRACES = ROOT / "examples" / "traces"
+TRACES = ROOT / "data" / "traces"
 
 
 class CommandLineTests(unittest.TestCase):
@@ -40,7 +40,7 @@ class CommandLineTests(unittest.TestCase):
         self.assertAlmostEqual(demo["times"][1], 33.65, delta=0.01)
 
     def test_explicit_template_seeds_and_diagnostics(self):
-        result = self.invoke("--demo", "--template", ROOT / "pulsefit/data/masterSpline.csv",
+        result = self.invoke("--demo", "--template", ROOT / "data/templates/masterSpline.csv",
                              "--times", "28,34", "--diagnostics")
         self.assertEqual(len(result["covariance"]), 5)
         self.assertTrue(all(len(row) == 5 for row in result["covariance"]))
@@ -113,7 +113,7 @@ class CommandLineTests(unittest.TestCase):
                      ("--demo", "--times", "28,"), ("--demo", "--dead-time", "-1"),
                      ("--demo", "--sample-period-ns", "1.25"), ("--demo", "--window", "20", "40"),
                      ("--demo", "--template", ""), ("--demo", "--plot", ""),
-                     ("--demo", "--template", ROOT / "examples/fitTemplate.root")):
+                     ("--demo", "--template", ROOT / "data/templates/fitTemplate.root")):
             with self.subTest(args=args):
                 self.invoke(*args, expected=2)
         self.invoke("-", data="value\n1\n2,3\n", expected=2)

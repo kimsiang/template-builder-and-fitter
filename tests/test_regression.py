@@ -26,7 +26,7 @@ class OriginalFitTests(unittest.TestCase):
             )
 
     def check_fit(self, case):
-        with (HERE.parent / "examples" / "traces" / f"{case}.csv").open(
+        with (HERE.parent / "data" / "traces" / f"{case}.csv").open(
             newline="", encoding="utf-8"
         ) as stream:
             rows = list(csv.DictReader(stream))
@@ -34,7 +34,7 @@ class OriginalFitTests(unittest.TestCase):
         trace = tuple(int(row["value"]) for row in rows)
         errors = tuple(float(row["sigma"]) for row in rows)
 
-        reference = (HERE / "reference" / f"{case}.txt").read_text(encoding="utf-8")
+        reference = (HERE.parent / "data" / "reference" / f"{case}.txt").read_text(encoding="utf-8")
         header, *data = reference.splitlines()
         pulses, count = map(int, header.split())
         seeds, times, scales, summary, *covariance, residuals = (
