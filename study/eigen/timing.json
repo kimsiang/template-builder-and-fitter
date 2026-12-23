@@ -1,0 +1,15 @@
+{
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "system": "Linux",
+  "machine": "x86_64",
+  "affinity": 8,
+  "python": "CPython 3.12.16",
+  "build": "PulseFit 1.1.1 | GNU 14.2.0 | Eigen 3.4.0 | Release",
+  "template_sha256": "7c8170a67b82f56e921655dad645c7f52224eb957bb06c5ec6abd5c100f66f33",
+  "rounds": 8,
+  "warmup": 32,
+  "adc_sha256": {
+    "pairs": "0c2607ee19b23811aedcd00135b63c13a730ffe1ecaa64a2cd47719f560de7c8",
+    "singles": "495a1eebe4ce0f29730652bae2173ac9bf441015c0d8d88c13a33d215e08fdad"
+  }
+}
