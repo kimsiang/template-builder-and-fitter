@@ -8,7 +8,7 @@ if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
     set(standalone ON)
 endif()
 option(PULSEFIT_BUILD_CLI "Build the two command-line programs" ${standalone})
-option(PULSEFIT_BUILD_EXAMPLE "Build the in-memory fitting example" ${standalone})
+option(PULSEFIT_BUILD_EXAMPLE "Build the in-memory example and tutorial waveform generator" ${standalone})
 option(PULSEFIT_BUILD_TESTS "Build C++ tests" ${standalone})
 option(PULSEFIT_PYTHON_TESTS "Also run cross-language checks with Python 3.10+" OFF)
 option(PULSEFIT_USE_EIGEN "Vectorize fitter waveform arithmetic with Eigen headers" OFF)
@@ -58,6 +58,8 @@ endif()
 if(PULSEFIT_BUILD_EXAMPLE)
     add_executable(pulsefit_example examples/fit.cpp)
     target_link_libraries(pulsefit_example PRIVATE PulseFit)
+    add_executable(pulsefit_demo_data examples/make_demo.cpp)
+    target_compile_features(pulsefit_demo_data PRIVATE cxx_std_17)
 endif()
 
 get_filename_component(repo "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
@@ -78,6 +80,14 @@ if(PULSEFIT_BUILD_TESTS)
         endforeach()
         add_test(NAME core COMMAND test_core)
         add_test(NAME builder COMMAND test_builder)
+        if(PULSEFIT_BUILD_CLI AND PULSEFIT_BUILD_EXAMPLE)
+            add_test(NAME first_run COMMAND "${CMAKE_COMMAND}"
+                     "-DGENERATOR=$<TARGET_FILE:pulsefit_demo_data>"
+                     "-DBUILDER=$<TARGET_FILE:templateBuilder-cpp>"
+                     "-DFITTER=$<TARGET_FILE:pulsefit-cpp>"
+                     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_first_run.cmake")
+        endif()
         if(EXISTS "${calibration}")
             add_test(NAME automatic_finder COMMAND test_finder "${calibration}")
             add_test(NAME template_io COMMAND test_template_io "${calibration}"
